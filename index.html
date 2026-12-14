@@ -106,7 +106,7 @@ const ALL=[{"lv": 1, "en": "I'm sorry I'm late; the train was delayed again.", "
 let lv=1,S=ALL.filter(x=>x.lv===1);
 const PASS=80;
 const $=id=>document.getElementById(id);
-let gen=0,i=0,tries=0,done=new Set(),tts=null,dic=null,listening=false,finals="",partial="";
+let replayT=0,gen=0,i=0,tries=0,done=new Set(),tts=null,dic=null,listening=false,finals="",partial="";
 
 const C={"i'm":"i am","what's":"what is","it's":"it is","you're":"you are","don't":"do not","can't":"can not","cannot":"can not","i'll":"i will","that's":"that is","where's":"where is","how's":"how is","let's":"let us","isn't":"is not","i've":"i have","we're":"we are","didn't":"did not","they're":"they are","wasn't":"was not","won't":"will not","doesn't":"does not","he's":"he is","she's":"she is","i'd":"i would","we've":"we have","we'll":"we will","you'd":"you would","couldn't":"could not","they've":"they have","you'll":"you will","it'll":"it will"};
 const N=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
@@ -178,7 +178,7 @@ function judge(said){
   $("result").className="show";
   const g=$("go");if(g)g.onclick=()=>{i=last?0:i+1;if(last)done.clear();reset();speak(1)};
   $("again").onclick=()=>{$("result").className="";$("heard").textContent="";render();speak(1)};
-  if(!ok)setTimeout(()=>speak(1),600);
+  if(!ok){clearTimeout(replayT);replayT=setTimeout(()=>{if(!listening)speak(1)},600)}
 }
 
 function showKb(){$("typed").className="show";$("kbHint").style.display="block";$("mic").style.display="none"}
@@ -206,15 +206,19 @@ $("mic").onclick=()=>{
   gen++;listen();
 };
 function listen(){
+  clearTimeout(replayT);
   finals="";partial="";$("heard").textContent="";$("micNote").textContent="";
   if(tts)try{tts.stop()}catch(e){}
-  if("speechSynthesis" in window)speechSynthesis.cancel();
-  dic.start().catch(e=>{
+  let wait=0;
+  if("speechSynthesis" in window){if(speechSynthesis.speaking||speechSynthesis.pending)wait=300;speechSynthesis.cancel()}
+  $("micNote").textContent="準備中…";
+  const go=()=>dic.start().then(()=>{if($("micNote").textContent==="準備中…")$("micNote").textContent=""}).catch(e=>{
     listening=false;micUI();
     const c=e&&(e.code||e.message||e);
     $("micNote").textContent=c==="not_granted"?"マイクが許可されていません。下の欄に入力して試せます。":"マイクを開始できませんでした。もう一度押してください。";
     if(c==="not_granted"){dic=null;showKb()}
   });
+  wait?setTimeout(go,wait):go();
 };
 
 try{i=Math.min(+localStorage.getItem("lr-pos-1")||0,S.length-1)}catch(e){}
@@ -227,15 +231,16 @@ if(SR){
   dic={
     onPartial:f=>cb.p=f,onFinal:f=>cb.f=f,onState:f=>cb.s=f,
     start(){
+      if(rec){const o=rec;o.onend=o.onresult=o.onerror=o.onstart=null;try{o.abort()}catch(e){}}
       rec=new SR();rec.lang="en-US";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
       rec.onstart=()=>cb.s({state:"listening"});
       rec.onresult=e=>{let fin="",tmp="";for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];(r.isFinal?(fin+=r[0].transcript):(tmp+=r[0].transcript))}if(fin)cb.f({text:fin});else cb.p({text:tmp})};
-      rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("micNote").textContent="マイクが許可されていません。ブラウザの設定で許可してください。"}};
+      rec.onerror=e=>{if(e.error==="no-speech")$("micNote").textContent="声が聞こえませんでした。もう一度「話す」を押してください。";if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("micNote").textContent="マイクが許可されていません。ブラウザの設定で許可してください。"}};
       rec.onend=()=>cb.s({state:"idle"});
       try{rec.start()}catch(e){return Promise.reject(e)}
       return Promise.resolve();
     },
-    stop(){if(rec)rec.stop();return Promise.resolve()}
+    stop(){if(rec){const r=rec;try{r.stop()}catch(e){}setTimeout(()=>{if(rec===r&&listening){r.onend=null;try{r.abort()}catch(e){}cb.s({state:"idle"})}},1500)}return Promise.resolve()}
   };
   dic.onPartial(({text})=>{partial=text;$("heard").textContent=(finals+" "+text).trim()});
   dic.onFinal(({text})=>{finals=(finals+" "+text).trim();partial="";$("heard").textContent=finals});
