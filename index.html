@@ -73,6 +73,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
       <button class="play" id="play"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>聞く</button>
       <button class="ghost" id="slow">ゆっくり</button>
       <label class="tog"><input type="checkbox" id="hide"> 英文を隠す</label>
+      <label class="tog"><input type="checkbox" id="auto" checked> 聞いたらすぐ話す</label>
     </div>
     <div class="row">
       <button class="mic" id="mic"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg><span id="micLabel">話す</span></button>
@@ -92,7 +93,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
   <h2>使い方</h2>
   <ol class="how">
     <li>「聞く」で英文を聞きます。</li>
-    <li>「話す」を押して、まねして言います。言い終わると自動で判定します。</li>
+    <li>英文が流れ終わると自動でマイクが始まるので、まねして言います（「話す」で手動でも始められます）。言い終わると自動で判定します。</li>
     <li>一致度 80% 以上で合格、次の文へ進めます。届かなければ同じ文をもう一度。</li>
   </ol>
 </main>
@@ -104,7 +105,7 @@ const ALL=[{"lv": 1, "en": "I'm sorry I'm late; the train was delayed again.", "
 let lv=1,S=ALL.filter(x=>x.lv===1);
 const PASS=80;
 const $=id=>document.getElementById(id);
-let i=0,tries=0,done=new Set(),tts=null,dic=null,listening=false,finals="",partial="";
+let gen=0,i=0,tries=0,done=new Set(),tts=null,dic=null,listening=false,finals="",partial="";
 
 const C={"i'm":"i am","what's":"what is","it's":"it is","you're":"you are","don't":"do not","can't":"can not","cannot":"can not","i'll":"i will","that's":"that is","where's":"where is","how's":"how is","let's":"let us","isn't":"is not","i've":"i have","we're":"we are","didn't":"did not","they're":"they are","wasn't":"was not","won't":"will not","doesn't":"does not","he's":"he is","she's":"she is","i'd":"i would","we've":"we have","we'll":"we will","you'd":"you would","couldn't":"could not","they've":"they have","you'll":"you will","it'll":"it will"};
 const N=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
@@ -147,7 +148,9 @@ async function speak(rate){
   if(tts){try{await tts.speak(text,{language:"en",rate});return}catch(e){if(e&&e.code==="not_granted")tts=null;else return}}
   if("speechSynthesis" in window){
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=rate;speechSynthesis.speak(u);
+    const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=rate;const g=++gen;
+    u.onend=()=>{if(g===gen&&$("auto").checked&&dic&&!listening)setTimeout(()=>{if(g===gen&&!listening)listen()},250)};
+    speechSynthesis.speak(u);
   }
 }
 
@@ -191,6 +194,9 @@ $("typed").onsubmit=e=>{e.preventDefault();judge($("typedIn").value);$("typedIn"
 $("mic").onclick=()=>{
   if(!dic){showKb();$("typedIn").focus();return}
   if(listening){dic.stop().catch(()=>{});return}
+  gen++;listen();
+};
+function listen(){
   finals="";partial="";$("heard").textContent="";$("micNote").textContent="";
   if(tts)try{tts.stop()}catch(e){}
   if("speechSynthesis" in window)speechSynthesis.cancel();
