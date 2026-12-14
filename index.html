@@ -142,7 +142,8 @@ function render(hit){
   if(!big)$("dots").innerHTML=S.map((_,j)=>`<li class="${done.has(j)?"ok":""} ${j===i?"now":""}">${j+1}</li>`).join("");
 }
 
-function reset(){
+function micVis(v){if(dic)$("mic").style.display=v?"":"none"}
+function reset(){micVis(true);
   tries=0;finals="";partial="";
   $("heard").textContent="";$("result").className="";$("typedIn").value="";
   render();
@@ -175,9 +176,9 @@ function judge(said){
     ?`<button class="next" id="go">${last?"最初から":"次の文へ"}</button><button class="ghost" id="again">もう一度練習</button>`
     :`<button class="next" id="again">もう一度聞いて言う</button>${tries>=3?`<button class="ghost" id="go">次へ進む</button>`:""}`;
   render(r.hit);
-  $("result").className="show";
+  $("result").className="show";micVis(false);
   const g=$("go");if(g)g.onclick=()=>{i=last?0:i+1;if(last)done.clear();reset();speak(1)};
-  $("again").onclick=()=>{$("result").className="";$("heard").textContent="";render();speak(1)};
+  $("again").onclick=()=>{$("result").className="";micVis(true);$("heard").textContent="";render();speak(1)};
   if(!ok){clearTimeout(replayT);replayT=setTimeout(()=>{if(!listening)speak(1)},600)}
 }
 
@@ -206,6 +207,7 @@ $("mic").onclick=()=>{
   gen++;listen();
 };
 function listen(){
+  $("result").className="";micVis(true);
   clearTimeout(replayT);
   finals="";partial="";$("heard").textContent="";$("micNote").textContent="";
   if(tts)try{tts.stop()}catch(e){}
