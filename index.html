@@ -73,7 +73,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <div class="row">
       <button class="play" id="play"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>聞く</button>
       <button class="ghost" id="slow">ゆっくり</button>
-      <label class="tog"><input type="checkbox" id="hide"> 英文を隠す</label>
+      <label class="tog"><input type="checkbox" id="hide" autocomplete="off"> 英文を隠す</label>
       <label class="tog"><input type="checkbox" id="auto" checked> 聞いたらすぐ話す</label>
     </div>
     <div class="row">
@@ -196,6 +196,7 @@ $("skip").onclick=()=>{i=(i+1)%S.length;reset();speak(1)};
 $("shuf").onclick=()=>{for(let k=S.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[S[k],S[j]]=[S[j],S[k]]}i=0;done.clear();reset();speak(1)};
 $("play").onclick=()=>speak(1);
 $("slow").onclick=()=>speak(0.75);
+window.addEventListener("pageshow",()=>{$("hide").checked=false;$("en").classList.remove("hide")});
 $("hide").onchange=e=>$("en").classList.toggle("hide",e.target.checked);
 $("typed").onsubmit=e=>{e.preventDefault();judge($("typedIn").value);$("typedIn").value="";$("typedIn").blur()};
 
@@ -217,6 +218,7 @@ function listen(){
 };
 
 try{i=Math.min(+localStorage.getItem("lr-pos-1")||0,S.length-1)}catch(e){}
+$("hide").checked=false;$("en").classList.remove("hide");
 render();
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
