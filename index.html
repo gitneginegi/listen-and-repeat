@@ -155,7 +155,7 @@ async function speak(rate){
   if("speechSynthesis" in window){
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=rate;const g=++gen;
-    u.onend=()=>{if(g===gen&&$("auto").checked&&dic&&!listening)setTimeout(()=>{if(g===gen&&!listening)listen()},250)};
+    u.onend=()=>{if(g===gen&&$("auto").checked&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)};
     speechSynthesis.speak(u);
   }
 }
@@ -226,6 +226,15 @@ function listen(){
 
 try{i=Math.min(+localStorage.getItem("lr-pos-1")||0,S.length-1)}catch(e){}
 $("hide").checked=true;setHide(true);
+function shutdown(){
+  gen++;clearTimeout(replayT);
+  if(dic&&dic.kill)dic.kill();
+  if(listening){listening=false;micUI()}
+  if("speechSynthesis" in window)speechSynthesis.cancel();
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)shutdown()});
+window.addEventListener("pagehide",shutdown);
+window.addEventListener("blur",()=>{if(listening)shutdown()});
 render();
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -239,10 +248,11 @@ if(SR){
       rec.onstart=()=>cb.s({state:"listening"});
       rec.onresult=e=>{let fin="",tmp="";for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];(r.isFinal?(fin+=r[0].transcript):(tmp+=r[0].transcript))}if(fin)cb.f({text:fin});else cb.p({text:tmp})};
       rec.onerror=e=>{if(e.error==="no-speech")$("micNote").textContent="声が聞こえませんでした。もう一度「話す」を押してください。";if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("micNote").textContent="マイクが許可されていません。ブラウザの設定で許可してください。"}};
-      rec.onend=()=>cb.s({state:"idle"});
+      const me=rec;rec.onend=()=>{if(rec===me)rec=null;cb.s({state:"idle"})};
       try{rec.start()}catch(e){return Promise.reject(e)}
       return Promise.resolve();
     },
+    kill(){if(rec){const r=rec;rec=null;r.onend=r.onresult=r.onerror=r.onstart=null;try{r.abort()}catch(e){}}},
     stop(){if(rec){const r=rec;try{r.stop()}catch(e){}setTimeout(()=>{if(rec===r&&listening){r.onend=null;try{r.abort()}catch(e){}cb.s({state:"idle"})}},1500)}return Promise.resolve()}
   };
   dic.onPartial(({text})=>{partial=text;$("heard").textContent=(finals+" "+text).trim()});
