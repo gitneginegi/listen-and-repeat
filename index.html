@@ -41,6 +41,7 @@ button:disabled{opacity:.45;cursor:default}
 #bar{flex:1 1 120px;height:8px;border-radius:9px;background:var(--soft);overflow:hidden}#bar i{display:block;height:100%;background:var(--blue);width:0}
 .lvb{background:var(--soft);color:var(--ink);min-height:44px;font-size:15px}.lvb.on{background:var(--blue);color:#fff}
 .next{background:var(--sun);color:#11142a}
+#myv.on{background:var(--miss);color:#fff;border-color:transparent}
 svg{width:20px;height:20px;fill:currentColor}
 #heard{min-height:1.6em;font:500 19px/1.4 Lexend,system-ui,sans-serif;margin:0;opacity:.95}
 #heard:empty::before{content:"（ここに聞き取った英語が出ます）";opacity:.55;font-family:"M PLUS Rounded 1c",sans-serif;font-size:15px}
@@ -96,6 +97,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「聞く」で英文を聞きます。</li>
     <li>英文が流れ終わると自動でマイクが始まるので、まねして言います（「話す」で手動でも始められます）。言い終わると自動で判定します。</li>
     <li>一致度 80% 以上で合格、次の文へ進めます。届かなければ同じ文をもう一度。</li>
+    <li>判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。</li>
   </ol>
 </main>
 <footer>試作版です。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
@@ -143,7 +145,7 @@ function render(hit){
 }
 
 function micVis(v){if(dic)$("mic").style.display=v?"":"none"}
-function reset(){micVis(true);
+function reset(){micVis(true);clearMine();
   tries=0;finals="";partial="";
   $("heard").textContent="";$("result").className="";$("typedIn").value="";
   render();
@@ -158,6 +160,49 @@ async function speak(rate){
     u.onend=()=>{if(g===gen&&$("auto").checked&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)};
     speechSynthesis.speak(u);
   }
+}
+
+// --- 自分の声の録音（音声認識と同時に MediaRecorder で録る） ---
+let mr=null,mrStream=null,myUrl="",myAudio=null,recOK=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder),recGen=0;
+function recMime(){for(const t of["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"])try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}return""}
+function stopMyAudio(){if(myAudio){myAudio.pause();myAudio=null}const b=$("myv");if(b){b.classList.remove("on");b.lastChild.textContent="自分の声を聞く"}}
+function clearMine(){stopMyAudio();if(myUrl){URL.revokeObjectURL(myUrl);myUrl=""}myBtn()}
+function recStart(){
+  if(!recOK)return;
+  recStop(true);clearMine();
+  const g=++recGen;
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
+    if(g!==recGen||!listening){st.getTracks().forEach(t=>t.stop());return}
+    mrStream=st;const type=recMime(),chunks=[];
+    let m;try{m=type?new MediaRecorder(st,{mimeType:type}):new MediaRecorder(st)}catch(e){st.getTracks().forEach(t=>t.stop());mrStream=null;return}
+    mr=m;
+    m.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    m.onstop=()=>{
+      st.getTracks().forEach(t=>t.stop());if(mrStream===st)mrStream=null;if(mr===m)mr=null;
+      if(m._drop||g!==recGen||!chunks.length)return;
+      if(myUrl)URL.revokeObjectURL(myUrl);
+      myUrl=URL.createObjectURL(new Blob(chunks,{type:m.mimeType||type||chunks[0].type}));
+      myBtn();
+    };
+    m.start();
+  }).catch(()=>{});
+}
+function recStop(drop){
+  if(mr&&mr.state!=="inactive"){mr._drop=!!drop;try{mr.stop()}catch(e){}}
+  else if(mrStream){mrStream.getTracks().forEach(t=>t.stop());mrStream=null}
+  if(drop)recGen++;
+}
+function myBtn(){const b=$("myv");if(b)b.style.display=myUrl?"":"none"}
+function playMine(){
+  if(!myUrl)return;
+  if(myAudio){stopMyAudio();return}
+  gen++;if(tts)try{tts.stop()}catch(e){}
+  if("speechSynthesis" in window)speechSynthesis.cancel();
+  clearTimeout(replayT);
+  const a=new Audio(myUrl);myAudio=a;
+  const b=$("myv");b.classList.add("on");b.lastChild.textContent="停止";
+  a.onended=a.onerror=()=>{if(myAudio===a)stopMyAudio()};
+  a.play().catch(()=>{if(myAudio===a)stopMyAudio()});
 }
 
 function judge(said){
@@ -175,10 +220,11 @@ function judge(said){
   $("after").innerHTML=ok
     ?`<button class="next" id="go">${last?"最初から":"次の文へ"}</button><button class="ghost" id="again">もう一度練習</button>`
     :`<button class="next" id="again">もう一度聞いて言う</button>${tries>=3?`<button class="ghost" id="go">次へ進む</button>`:""}`;
+  if(recOK){$("after").insertAdjacentHTML("beforeend",`<button class="ghost" id="myv" style="display:none"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>自分の声を聞く</span></button>`);$("myv").onclick=playMine;myBtn()}
   render(r.hit);
   $("result").className="show";micVis(false);
-  const g=$("go");if(g)g.onclick=()=>{i=last?0:i+1;if(last)done.clear();reset();speak(1)};
-  $("again").onclick=()=>{$("result").className="";micVis(true);$("heard").textContent="";render();speak(1)};
+  const g=$("go");if(g)g.onclick=()=>{stopMyAudio();i=last?0:i+1;if(last)done.clear();reset();speak(1)};
+  $("again").onclick=()=>{stopMyAudio();$("result").className="";micVis(true);$("heard").textContent="";render();speak(1)};
   if(!ok){clearTimeout(replayT);replayT=setTimeout(()=>{if(!listening)speak(1)},600)}
 }
 
@@ -212,6 +258,7 @@ function listen(){
   clearTimeout(replayT);
   finals="";partial="";$("heard").textContent="";$("micNote").textContent="";
   if(tts)try{tts.stop()}catch(e){}
+  stopMyAudio();
   let wait=0;
   if("speechSynthesis" in window){if(speechSynthesis.speaking||speechSynthesis.pending)wait=300;speechSynthesis.cancel()}
   $("micNote").textContent="準備中…";
@@ -229,6 +276,7 @@ $("hide").checked=true;setHide(true);
 function shutdown(){
   gen++;clearTimeout(replayT);
   if(dic&&dic.kill)dic.kill();
+  recStop(true);stopMyAudio();
   if(listening){listening=false;micUI()}
   if("speechSynthesis" in window)speechSynthesis.cancel();
 }
@@ -259,6 +307,8 @@ if(SR){
   dic.onFinal(({text})=>{finals=(finals+" "+text).trim();partial="";$("heard").textContent=finals});
   dic.onState(({state})=>{
     const was=listening;listening=state==="listening";micUI();
+    if(!was&&listening)recStart();
+    if(was&&!listening)recStop(false);
     if(was&&!listening)judge((finals+" "+partial).trim());
   });
 }else{showKb()}
