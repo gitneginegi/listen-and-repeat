@@ -175,13 +175,13 @@ function recStart(){
   recStop(true);clearMine();
   const g=++recGen;
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
-    if(g!==recGen||!listening){st.getTracks().forEach(t=>t.stop());return}
-    mrStream=st;const type=recMime(),chunks=[];
-    let m;try{m=type?new MediaRecorder(st,{mimeType:type}):new MediaRecorder(st)}catch(e){st.getTracks().forEach(t=>t.stop());mrStream=null;return}
+    if(g!==recGen||!listening||document.hidden){st.getTracks().forEach(t=>t.stop());return}
+    live.add(st);mrStream=st;const type=recMime(),chunks=[];
+    let m;try{m=type?new MediaRecorder(st,{mimeType:type}):new MediaRecorder(st)}catch(e){endStream(st);return}
     mr=m;
     m.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     m.onstop=()=>{
-      st.getTracks().forEach(t=>t.stop());if(mrStream===st)mrStream=null;if(mr===m)mr=null;
+      endStream(st);if(mr===m)mr=null;
       if(m._drop||g!==recGen||!chunks.length)return;
       if(myUrl)URL.revokeObjectURL(myUrl);
       myUrl=URL.createObjectURL(new Blob(chunks,{type:m.mimeType||type||chunks[0].type}));
@@ -190,10 +190,15 @@ function recStart(){
     m.start();
   }).catch(()=>{});
 }
+// マイクのトラックを確実に止める（onstop を待たずに止めないと、iPhone ではページを閉じてもマイクがオンのまま残る）
+const live=new Set();
+function endStream(st){if(!st)return;st.getTracks().forEach(t=>{try{t.stop()}catch(e){}});live.delete(st);if(mrStream===st)mrStream=null}
+function killAllStreams(){[...live].forEach(endStream);mrStream=null}
 function recStop(drop){
+  const st=mrStream;
   if(mr&&mr.state!=="inactive"){mr._drop=!!drop;try{mr.stop()}catch(e){}}
-  else if(mrStream){mrStream.getTracks().forEach(t=>t.stop());mrStream=null}
-  if(drop)recGen++;
+  if(drop){recGen++;killAllStreams()}
+  else if(st)setTimeout(()=>endStream(st),1200);
 }
 function myBtn(){const b=$("myv");if(b)b.style.display=myUrl?"":"none"}
 function playMine(){
@@ -279,13 +284,15 @@ $("hide").checked=true;setHide(true);
 function shutdown(){
   gen++;clearTimeout(replayT);if(tts)try{tts.stop()}catch(e){}
   if(dic&&dic.kill)dic.kill();
-  recStop(true);stopMyAudio();
+  recStop(true);killAllStreams();stopMyAudio();
   if(listening){listening=false;micUI()}
   if("speechSynthesis" in window)speechSynthesis.cancel();
 }
 $("stop").onclick=()=>{shutdown();$("micNote").textContent="止めました。「聞く」か「話す」で再開できます。"};
 document.addEventListener("visibilitychange",()=>{if(document.hidden)shutdown()});
 window.addEventListener("pagehide",shutdown);
+window.addEventListener("beforeunload",shutdown);
+document.addEventListener("freeze",shutdown);
 window.addEventListener("blur",()=>{if(listening)shutdown()});
 render();
 
