@@ -77,6 +77,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
       <button class="ghost" id="slow">ゆっくり</button>
       <label class="tog"><input type="checkbox" id="hide" autocomplete="off" checked> 例文を隠す</label>
       <label class="tog"><input type="checkbox" id="auto" checked> 聞いたらすぐ話す</label>
+      <label class="tog" id="recTog"><input type="checkbox" id="recOn"> 自分の声も録音</label>
     </div>
     <div class="row">
       <button class="mic" id="mic"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg><span id="micLabel">話す</span></button>
@@ -100,10 +101,10 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>英文が流れ終わると自動でマイクが始まるので、まねして言います（「話す」で手動でも始められます）。言い終わると自動で判定します。</li>
     <li>一致度 80% 以上で合格、次の文へ進めます。届かなければ同じ文をもう一度。</li>
     <li>途中でやめたいときは「中止」を押すと、音声もマイクも止まります。</li>
-    <li>判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。</li>
+    <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-18c</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-18d</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -166,8 +167,17 @@ async function speak(rate){
 }
 
 // --- 自分の声の録音（音声認識と同時に MediaRecorder で録る） ---
-let mr=null,mrStream=null,myUrl="",myAudio=null,recOK=!/[?&]norec=1/.test(location.search)&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder),recGen=0;
-if(!recOK)$("ver").textContent+=" 録音なし";
+let mr=null,mrStream=null,myUrl="",myAudio=null,recGen=0;
+// iPhone/iPad の Safari は、録音（getUserMedia）と音声認識を併用すると、録音を止めてもタブを閉じるまでマイクを放さない。
+// そのため iPhone/iPad では録音を初期オフにし、使いたい人だけオンにする。
+const recCan=!/[?&]norec=1/.test(location.search)&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let recOK=false;
+{let v=null;try{v=localStorage.getItem("lr-rec")}catch(e){}
+ $("recOn").checked=v===null?!isIOS:v==="1";
+ if(!recCan)$("recTog").style.display="none";
+ recOK=recCan&&$("recOn").checked;
+ $("recOn").onchange=e=>{recOK=recCan&&e.target.checked;try{localStorage.setItem("lr-rec",e.target.checked?"1":"0")}catch(_){}if(!recOK){recStop(true);clearMine()}};}
 function recMime(){for(const t of["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"])try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}return""}
 function stopMyAudio(){if(myAudio){myAudio.pause();myAudio=null}const b=$("myv");if(b){b.classList.remove("on");b.lastChild.textContent="自分の声を聞く"}}
 function clearMine(){stopMyAudio();if(myUrl){URL.revokeObjectURL(myUrl);myUrl=""}myBtn()}
