@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-18f</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-18g</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -273,7 +273,9 @@ $("mic").onclick=()=>{
   if(listening){dic.stop().catch(()=>{});return}
   gen++;listen();
 };
+let micUsed=false;
 function listen(){
+  micUsed=true;
   $("result").className="";micVis(true);
   clearTimeout(replayT);
   finals="";partial="";$("heard").textContent="";$("micNote").textContent="";
@@ -304,7 +306,9 @@ const STOPPED="止めました。「聞く」か「話す」で再開できま�
 // iPhone の Safari は音声認識を止めてもマイクを放さないため、中止はページを読み込み直して完全にリセットする（今のレベルと文は保存済み）
 $("stop").onclick=()=>{shutdown();if(isIOS){try{sessionStorage.setItem("lr-stopped","1")}catch(e){}location.reload();return}$("micNote").textContent=STOPPED};
 try{if(sessionStorage.getItem("lr-stopped")){sessionStorage.removeItem("lr-stopped");$("micNote").textContent=STOPPED}}catch(e){}
-document.addEventListener("visibilitychange",()=>{if(document.hidden)shutdown()});
+// iPhone ではホームに戻るなどでページが隠れたら、マイクを一度でも使っていればページを読み込み直してマイクを放す
+let reloading=false;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)return;shutdown();if(isIOS&&micUsed&&!reloading){reloading=true;location.reload()}});
 window.addEventListener("pagehide",shutdown);
 window.addEventListener("beforeunload",shutdown);
 document.addEventListener("freeze",shutdown);
