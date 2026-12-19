@@ -103,7 +103,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20b</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20c</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -187,8 +187,10 @@ function speakSynth(text,rate,g){
   u.onend=()=>{markAudio();afterSpeak(g)};
   speechSynthesis.speak(u);
 }
+// iPhone はマイクを使ったあと音声が通話用の小さい音量のままになるので、再生の前に「再生用」に切り替え、聞き取りの前に（待ち時間の前に）録音もできる設定に切り替える
+function aSess(t){if(isIOS)try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
 async function speak(rate){
-  const s=S[i],text=s.en;
+  const s=S[i],text=s.en;aSess("playback");
   if(tts){try{await tts.speak(text,{language:"en",rate});return}catch(e){if(e&&e.code==="not_granted")tts=null;else return}}
   stopVoice();const g=++gen;
   va.onended=()=>{markAudio();afterSpeak(g)};
@@ -248,7 +250,7 @@ function myBtn(){const b=$("myv");if(b)b.style.display=myUrl?"":"none"}
 function playMine(){
   if(!myUrl)return;
   if(myAudio){stopMyAudio();return}
-  gen++;if(tts)try{tts.stop()}catch(e){}
+  aSess("playback");gen++;if(tts)try{tts.stop()}catch(e){}
   stopVoice();
   clearTimeout(replayT);
   const a=new Audio(myUrl);myAudio=a;
@@ -340,7 +342,7 @@ function listen(retry){
   if(tts)try{tts.stop()}catch(e){}
   stopMyAudio();
   let wait=0;
-  if(voiceBusy()||("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending)))wait=300;stopVoice();
+  if(voiceBusy()||("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending)))wait=300;stopVoice();aSess("play-and-record");
   $("micNote").textContent="準備中…";
   const go=()=>dic.start().then(()=>{if($("micNote").textContent==="準備中…")$("micNote").textContent=""}).catch(e=>{
     listening=false;micUI();
@@ -352,6 +354,8 @@ function listen(retry){
   // iPhone の Safari は、英文の再生や前の聞き取りが終わってすぐに聞き取りを始めると音を拾わないことがある。
   // 数秒あけると回復しやすい（WebKit bug 321436 の報告、実機でも「何回か押すと聞き取る」）ので、最後に静かになってから4秒あける
   if(isIOS)wait=Math.max(wait,4000-(Date.now()-quietAt));
+  // さらに実機では、英文などの音声が流れてから約20秒たたないとマイクがオンにならない（2026-12-19 確認）。その間は残り秒数を出して待ち、自動で始める
+  if(isIOS&&audioAt)wait=Math.max(wait,20000-(Date.now()-audioAt));
   clearTimeout(goT);clearInterval(cdT);
   const end=Date.now()+wait;
   const cd=()=>{const n=Math.ceil((end-Date.now())/1000);$("micNote").textContent=n>1?"準備中… あと"+n+"秒":"準備中…"};
