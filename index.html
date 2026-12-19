@@ -103,7 +103,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20e</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20f</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -274,11 +274,12 @@ function judge(said){
   if(ok)done.add(i);
   $("after").innerHTML=ok
     ?`<button class="next" id="go">${last?"最初から":"次の文へ"}</button><button class="ghost" id="again">もう一度練習</button>`
-    :`<button class="next" id="again">もう一度聞いて言う</button>${tries>=3?`<button class="ghost" id="go">次へ進む</button>`:""}`;
+    :`<button class="next" id="again">もう一度聞いて言う</button>${dic?`<button class="ghost" id="talk"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg><span>話す</span></button>`:""}${tries>=3?`<button class="ghost" id="go">次へ進む</button>`:""}`;
   if(recOK){$("after").insertAdjacentHTML("beforeend",`<button class="ghost" id="myv" style="display:none"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>自分の声を聞く</span></button>`);$("myv").onclick=playMine;myBtn()}
   render(r.hit);
   $("result").className="show";micVis(false);
   const g=$("go");if(g)g.onclick=()=>{stopMyAudio();i=last?0:i+1;if(last)done.clear();reset();speak(1)};
+  const tk=$("talk");if(tk)tk.onclick=()=>{stopMyAudio();clearTimeout(replayT);gen++;listen()};
   $("again").onclick=()=>{stopMyAudio();$("result").className="";micVis(true);$("heard").textContent="";render();speak(1)};
   if(!ok){clearTimeout(replayT);replayT=setTimeout(()=>{if(!listening)speak(1)},600)}
 }
