@@ -101,7 +101,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20h</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20i</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -167,8 +167,10 @@ function dropAudio(a){try{a.onended=a.onerror=null;a.pause();a.removeAttribute("
 function voiceBusy(){return !va.paused&&!va.ended}
 function stopVoice(){try{va.pause()}catch(e){}if("speechSynthesis" in window)speechSynthesis.cancel()}
 // 英文が流れ終わっても自動では聞き取りを始めない（「話す」を押して始める）
-const WAIT20="音声が流れ終わってから20秒ほど待ってから「話す」を押してください。";
-function afterSpeak(g){if(isIOS&&micUsed&&g===gen&&!listening)$("micNote").textContent=WAIT20;if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
+// iPhone では音声が終わったら、「話す」を押さなくても20秒の残りを数えて見せる
+let waitCdT=0;
+function waitCountdown(g){clearInterval(waitCdT);const tick=()=>{if(g!==gen||listening||!audioAt){clearInterval(waitCdT);return}const n=Math.ceil((20000-(Date.now()-audioAt))/1000);if(n>0)$("micNote").textContent="あと"+n+"秒で「話す」が使えます";else{clearInterval(waitCdT);$("micNote").textContent="「話す」を押してください"}};tick();waitCdT=setInterval(tick,500)}
+function afterSpeak(g){if(isIOS&&micUsed&&g===gen&&!listening)waitCountdown(g);if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
 const FEM=/jenny|aria|ava|emma|michelle|samantha|allison|susan|zoe|nicky|karen|serena|moira|tessa|kate|female|google us english/i,MAL=/guy|andrew|brian|christopher|eric|roger|steffan|davis|tony|alex|aaron|daniel|fred|tom|evan|nathan|rishi|oliver|male/i;
 function pickVoice(){
   const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));
@@ -356,7 +358,7 @@ function listen(retry){
   if(isIOS&&!firstUse)wait=Math.max(wait,4000-(Date.now()-quietAt));
   // さらに実機では、英文などの音声が流れてから約20秒たたないとマイクがオンにならない（2026-12-19 確認）。その間は残り秒数を出して待ち、自動で始める
   if(isIOS&&!firstUse&&audioAt)wait=Math.max(wait,20000-(Date.now()-audioAt));
-  clearTimeout(goT);clearInterval(cdT);
+  clearTimeout(goT);clearInterval(cdT);clearInterval(waitCdT);
   const end=Date.now()+wait;
   const cd=()=>{const n=Math.ceil((end-Date.now())/1000);$("micNote").textContent=n>1?"準備中… あと"+n+"秒":"準備中…"};
   if(wait>1500){cd();cdT=setInterval(cd,500)}
@@ -366,7 +368,7 @@ function listen(retry){
 try{i=Math.min(+localStorage.getItem("lr-pos-"+lv)||0,S.length-1)}catch(e){}
 $("hide").checked=true;setHide(true);
 function shutdown(){
-  gen++;clearTimeout(replayT);clearTimeout(goT);clearInterval(cdT);if(tts)try{tts.stop()}catch(e){}
+  gen++;clearTimeout(replayT);clearTimeout(goT);clearInterval(cdT);clearInterval(waitCdT);if(tts)try{tts.stop()}catch(e){}
   if(dic&&dic.kill)dic.kill();
   recStop(true);killAllStreams();stopMyAudio();
   if(listening){listening=false;micUI()}
