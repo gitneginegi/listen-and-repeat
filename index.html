@@ -103,7 +103,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19m</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19n</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -184,14 +184,14 @@ function speakSynth(text,rate,g){
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=rate;
   try{const v=pickVoice();if(v)u.voice=v}catch(e){}
-  u.onend=()=>afterSpeak(g);
+  u.onend=()=>{markQuiet();afterSpeak(g)};
   speechSynthesis.speak(u);
 }
 async function speak(rate){
   const s=S[i],text=s.en;
   if(tts){try{await tts.speak(text,{language:"en",rate});return}catch(e){if(e&&e.code==="not_granted")tts=null;else return}}
   stopVoice();const g=++gen;
-  va.onended=()=>afterSpeak(g);
+  va.onended=()=>{markQuiet();afterSpeak(g)};
   va.onerror=()=>{if(g===gen)speakSynth(text,rate,g)};
   va.src="audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3";
   va.playbackRate=rate;va.defaultPlaybackRate=rate;
@@ -309,6 +309,8 @@ $("mic").onclick=()=>{
   if(listening){dic.stop().catch(()=>{});return}
   gen++;listen();
 };
+let quietAt=0,goT=0;
+function markQuiet(){quietAt=Date.now()}
 let micUsed=false,heardOnce=false,permPending=false,permAt=0,micPerm=null;
 const waitingPerm=()=>permPending&&Date.now()-permAt<20000;
 // 初回はマイク許可の画面が出る。許可の画面でページが一瞬フォーカスを失うので、その間は止めず、許可されたら聞き取りを始め直す
@@ -323,7 +325,7 @@ window.addEventListener("focus",afterGrant);
 let wd=0,wdTry=0;
 function watchdog(){clearTimeout(wd);wd=setTimeout(()=>{
   if(!listening||finals||partial||document.hidden||!dic)return;
-  if(isIOS){if(dic.kill)dic.kill(true);recStop(true);listening=false;micUI();$("micNote").textContent="聞き取れませんでした。下の欄からキーボードのマイクで話してください。";return}
+  if(isIOS){if(dic.kill)dic.kill();markQuiet();recStop(true);listening=false;micUI();$("micNote").textContent="聞き取れませんでした。下の欄からキーボードのマイクで話してください。";return}
   if(wdTry<1){wdTry++;if(dic.kill)dic.kill(true);recStop(true);listening=false;micUI();gen++;listen(true);$("micNote").textContent="聞き取りをやり直しました。もう一度どうぞ。"}
   else $("micNote").textContent="うまく聞き取れていません。「中止」を押してからやり直してください。";
 },7000)}
@@ -345,13 +347,18 @@ function listen(retry){
     $("micNote").textContent=c==="not_granted"?"マイクが許可されていません。下の欄に入力して試せます。":"マイクを開始できませんでした。もう一度押してください。";
     if(c==="not_granted"){dic=null;showKb()}
   });
-  wait?setTimeout(go,wait):go();
+  if(wait)markQuiet();
+  // iPhone の Safari は、英文の再生や前の聞き取りが終わってすぐに聞き取りを始めると音を拾わないことがある。
+  // 数秒あけると回復しやすい（WebKit bug 321436 の報告、実機でも「何回か押すと聞き取る」）ので、最後に静かになってから4秒あける
+  if(isIOS)wait=Math.max(wait,4000-(Date.now()-quietAt));
+  clearTimeout(goT);
+  wait>0?(goT=setTimeout(go,wait)):go();
 };
 
 try{i=Math.min(+localStorage.getItem("lr-pos-"+lv)||0,S.length-1)}catch(e){}
 $("hide").checked=true;setHide(true);
 function shutdown(){
-  gen++;clearTimeout(replayT);if(tts)try{tts.stop()}catch(e){}
+  gen++;clearTimeout(replayT);clearTimeout(goT);if(tts)try{tts.stop()}catch(e){}
   if(dic&&dic.kill)dic.kill();
   recStop(true);killAllStreams();stopMyAudio();
   if(listening){listening=false;micUI()}
@@ -399,6 +406,7 @@ if(SR){
     if(!was&&listening){recStart();watchdog()}
     if(!listening)clearTimeout(wd);
     if(was&&!listening)recStop(false);
+    if(was&&!listening)markQuiet();
     if(was&&!listening)judge((finals+" "+partial).trim());
   });
 }else{showKb()}
