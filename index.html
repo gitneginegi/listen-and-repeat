@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19f</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19g</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -215,6 +215,9 @@ let mr=null,mrStream=null,myUrl="",myAudio=null,recGen=0;
 const recCan=!/[?&]norec=1/.test(location.search)&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 let recOK=false;
+// iPhone の Safari は mp3 を鳴らすと音声の扱いが「再生用」に切り替わり、その後の音声認識が音を受け取れなくなる。
+// 最初から「再生と録音の両方」に固定しておく（Audio Session API、Safari 16.4 以降）
+if(isIOS&&navigator.audioSession)try{navigator.audioSession.type="play-and-record"}catch(e){}
 {let v=null;try{v=localStorage.getItem("lr-rec")}catch(e){}
  $("recOn").checked=v===null?!isIOS:v==="1";
  if(!recCan)$("recTog").style.display="none";
