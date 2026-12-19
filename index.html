@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19i</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19j</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -260,10 +260,13 @@ function playMine(){
   a.play().catch(()=>{if(myAudio===a)stopMyAudio()});
 }
 
+let restoring=false;
+// iPhone: 音声認識を使い終えたらページを読み込み直す（次の聞き取りを確実に動かすため）。メッセージは読み込み後に表示
+function iosReload(note){try{sessionStorage.setItem("lr-note",note)}catch(e){}shutdown();location.reload()}
 function judge(said){
   said=said.trim();
   $("heard").textContent=said;
-  if(!said){$("micNote").textContent="声が聞き取れませんでした。もう一度どうぞ。";return}
+  if(!said){const m="声が聞き取れませんでした。もう一度どうぞ。";if(isIOS&&!restoring)return iosReload(m);$("micNote").textContent=m;return}
   tries++;
   const r=compare(S[i].en,said);
   render(r.hit);
@@ -280,7 +283,13 @@ function judge(said){
   $("result").className="show";micVis(false);
   const g=$("go");if(g)g.onclick=()=>{stopMyAudio();i=last?0:i+1;if(last)done.clear();reset();speak(1)};
   $("again").onclick=()=>{stopMyAudio();$("result").className="";micVis(true);$("heard").textContent="";render();speak(1)};
-  if(!ok){clearTimeout(replayT);replayT=setTimeout(()=>{if(!listening)speak(1)},600)}
+  if(isIOS&&!restoring){
+    // iPhone の Safari は、1ページで音声認識を2回以上使うと2回目から音を拾わない（実機で確認、Safari を終了しても同じ）。
+    // ページを開き直した直後の1回目は確実に動くので、判定が出たら結果を保存してページを読み込み直し、結果を表示し直す。
+    try{sessionStorage.setItem("lr-judged",JSON.stringify({lv,order:S.map(x=>x.k),i,said,tries:tries-1,done:[...done]}))}catch(e){}
+    shutdown();location.reload();return;
+  }
+  if(!ok&&!isIOS){clearTimeout(replayT);replayT=setTimeout(()=>{if(!listening)speak(1)},600)}
 }
 
 function showKb(){$("typed").className="show";$("kbHint").style.display="block";$("mic").style.display="none"}
@@ -322,6 +331,7 @@ window.addEventListener("focus",afterGrant);
 let wd=0,wdTry=0;
 function watchdog(){clearTimeout(wd);wd=setTimeout(()=>{
   if(!listening||finals||partial||document.hidden||!dic)return;
+  if(isIOS)return iosReload("うまく聞き取れなかったので、やり直してください。");
   if(wdTry<1){wdTry++;if(dic.kill)dic.kill(true);recStop(true);listening=false;micUI();gen++;listen(true);$("micNote").textContent="聞き取りをやり直しました。もう一度どうぞ。"}
   else $("micNote").textContent="うまく聞き取れていません。「中止」を押してからやり直してください。";
 },7000)}
@@ -398,6 +408,11 @@ if(SR){
     if(was&&!listening)judge((finals+" "+partial).trim());
   });
 }else{showKb()}
+// iPhone: 読み込み直す前の判定結果やメッセージを表示し直す
+try{const n=sessionStorage.getItem("lr-note");if(n){sessionStorage.removeItem("lr-note");$("micNote").textContent=n}}catch(e){}
+try{const st=JSON.parse(sessionStorage.getItem("lr-judged")||"null");sessionStorage.removeItem("lr-judged");
+  if(st&&st.lv===lv){S=st.order.map(k=>ALL[k]).filter(Boolean);i=Math.min(st.i,S.length-1);done=new Set(st.done);tries=st.tries;lvUI();render();restoring=true;judge(st.said);restoring=false}
+}catch(e){restoring=false}
 }
 </script>
 </body>
