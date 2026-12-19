@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19d</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19e</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -166,6 +166,15 @@ const va=new Audio();va.preload="auto";
 try{va.preservesPitch=true;va.webkitPreservesPitch=true}catch(e){}
 function voiceBusy(){return !va.paused&&!va.ended}
 function stopVoice(){try{va.pause()}catch(e){}if("speechSynthesis" in window)speechSynthesis.cancel()}
+// iPhone の Safari は mp3（audio 要素）の再生直後に音声認識を始めると、何も聞こえない状態になる（WebKit bug 321436）。
+// 報告されている回避策どおり、再生後にごく小さな音で端末の読み上げを一瞬鳴らし、その終わりを待ってから聞き取りを始める。
+function primeThenListen(g){
+  if(!(g===gen&&$("auto").checked&&dic&&!listening&&!document.hidden))return;
+  if(!("speechSynthesis" in window))return afterSpeak(g);
+  let done=false;const go=()=>{if(done)return;done=true;clearTimeout(t);afterSpeak(g)};
+  const t=setTimeout(go,1500);
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("ok");u.lang="en-US";u.volume=0.01;u.rate=2;u.onend=u.onerror=go;speechSynthesis.speak(u)}catch(e){go()}
+}
 function afterSpeak(g){if(g===gen&&$("auto").checked&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
 const FEM=/jenny|aria|ava|emma|michelle|samantha|allison|susan|zoe|nicky|karen|serena|moira|tessa|kate|female|google us english/i,MAL=/guy|andrew|brian|christopher|eric|roger|steffan|davis|tony|alex|aaron|daniel|fred|tom|evan|nathan|rishi|oliver|male/i;
 function pickVoice(){
@@ -188,7 +197,7 @@ async function speak(rate){
   const s=S[i],text=s.en;
   if(tts){try{await tts.speak(text,{language:"en",rate});return}catch(e){if(e&&e.code==="not_granted")tts=null;else return}}
   stopVoice();const g=++gen;
-  va.onended=()=>afterSpeak(g);
+  va.onended=()=>isIOS?primeThenListen(g):afterSpeak(g);
   va.onerror=()=>{if(g===gen)speakSynth(text,rate,g)};
   va.src="audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3";
   va.playbackRate=rate;va.defaultPlaybackRate=rate;
