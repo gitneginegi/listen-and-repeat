@@ -101,7 +101,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20l</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20m</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -162,6 +162,7 @@ vcUI();
 // iPhone では再生が終わったら audio 要素の中身を空にする（前の再生の状態が音声認識に残らないように）。
 // 要素自体は使い回す（作り直すと、タップなしの自動再生が iPhone で止められるため）
 const va=newAudio();
+function releaseMic(){try{va.onended=va.onerror=null;va.src="audio/silence.mp3";va.playbackRate=1;const p=va.play();if(p)p.catch(()=>{})}catch(e){}}
 function newAudio(){const a=new Audio();a.preload="auto";try{a.preservesPitch=true;a.webkitPreservesPitch=true}catch(e){}return a}
 function dropAudio(a){try{a.onended=a.onerror=null;a.pause();a.removeAttribute("src");a.load()}catch(e){}}
 function voiceBusy(){return !va.paused&&!va.ended}
@@ -414,8 +415,8 @@ if(SR){
     if(was&&!listening)recStop(false);
     if(was&&!listening)markQuiet();
     if(was&&!listening)judge((finals+" "+partial).trim());
-    // iPhone では結果画面が出たら音を「再生用」に切り替えて Safari にマイクを放させ、そこから25秒を数えて見せる
-    if(was&&!listening&&isIOS&&$("result").className==="show"){aSess("playback");markQuiet();waitCountdown(gen)}
+    // iPhone では結果画面が出たら音を「再生用」に切り替え、聞こえない短い音を流して Safari にマイクを放させ（英文を流すと放されるのと同じ）、そこから25秒を数えて見せる
+    if(was&&!listening&&isIOS&&$("result").className==="show"){aSess("playback");releaseMic();markQuiet();waitCountdown(gen)}
   });
 }else{showKb()}
 }
