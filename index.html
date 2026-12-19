@@ -101,7 +101,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20p</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20q</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -172,7 +172,7 @@ function stopVoice(){try{va.pause()}catch(e){}if("speechSynthesis" in window)spe
 // 英文が流れ終わっても自動では聞き取りを始めない（「話す」を押して始める）
 // iPhone では音声が終わったら、「話す」を押さなくても25秒の残りを数えて見せる
 let waitCdT=0;
-function waitCountdown(g){clearInterval(waitCdT);const tick=()=>{if(g!==gen||listening||!quietAt){clearInterval(waitCdT);return}const n=Math.ceil((25000-(Date.now()-quietAt))/1000);if(n>0)$("micNote").textContent="あと"+n+"秒で「話す」が使えます";else{clearInterval(waitCdT);$("micNote").textContent="「話す」を押してください"}};tick();waitCdT=setInterval(tick,500)}
+function waitCountdown(g){clearInterval(waitCdT);const tick=()=>{if(g!==gen||listening||!quietAt){clearInterval(waitCdT);return}if($("result").className==="show"){clearInterval(waitCdT);$("micNote").textContent="";return}const n=Math.ceil((25000-(Date.now()-quietAt))/1000);if(n>0)$("micNote").textContent="あと"+n+"秒で「話す」が使えます";else{clearInterval(waitCdT);$("micNote").textContent="「話す」を押してください"}};tick();waitCdT=setInterval(tick,500)}
 function afterSpeak(g){if(isIOS&&micUsed&&g===gen&&!listening)waitCountdown(g);if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
 const FEM=/jenny|aria|ava|emma|michelle|samantha|allison|susan|zoe|nicky|karen|serena|moira|tessa|kate|female|google us english/i,MAL=/guy|andrew|brian|christopher|eric|roger|steffan|davis|tony|alex|aaron|daniel|fred|tom|evan|nathan|rishi|oliver|male/i;
 function pickVoice(){
