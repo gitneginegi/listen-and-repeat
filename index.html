@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19a</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19b</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -311,7 +311,16 @@ function afterGrant(){
   setTimeout(()=>{if(heardOnce||document.hidden||!dic)return;if(dic.kill)dic.kill(true);listening=false;micUI();gen++;listen()},400);
 }
 window.addEventListener("focus",afterGrant);
-function listen(){
+// iPhone の Safari は、mp3 再生直後や許可直後の音声認識が「聞こえない」まま止まることがある（WebKit bug 321436）。
+// 聞き取りを始めて何も拾えないまま一定時間たったら、1回だけ自動でやり直す。
+let wd=0,wdTry=0;
+function watchdog(){clearTimeout(wd);wd=setTimeout(()=>{
+  if(!listening||finals||partial||document.hidden||!dic)return;
+  if(wdTry<1){wdTry++;if(dic.kill)dic.kill(true);recStop(true);listening=false;micUI();gen++;listen(true);$("micNote").textContent="聞き取りをやり直しました。もう一度どうぞ。"}
+  else $("micNote").textContent="うまく聞き取れていません。「中止」を押してからやり直してください。";
+},7000)}
+function listen(retry){
+  if(!retry)wdTry=0;
   micUsed=true;
   if(!heardOnce&&micPerm!=="granted"){permPending=true;permAt=Date.now()}
   $("result").className="";micVis(true);
@@ -362,7 +371,7 @@ if(SR){
       if(rec){const o=rec;o.onend=o.onresult=o.onerror=o.onstart=null;try{o.abort()}catch(e){}}
       rec=new SR();rec.lang="en-US";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
       rec.onstart=()=>cb.s({state:"listening"});
-      rec.onresult=e=>{heardOnce=true;permPending=false;let fin="",tmp="";for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];(r.isFinal?(fin+=r[0].transcript):(tmp+=r[0].transcript))}if(fin)cb.f({text:fin});else cb.p({text:tmp})};
+      rec.onresult=e=>{heardOnce=true;clearTimeout(wd);permPending=false;let fin="",tmp="";for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];(r.isFinal?(fin+=r[0].transcript):(tmp+=r[0].transcript))}if(fin)cb.f({text:fin});else cb.p({text:tmp})};
       rec.onerror=e=>{if(e.error==="no-speech")$("micNote").textContent="声が聞こえませんでした。もう一度「話す」を押してください。";if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("micNote").textContent="マイクが許可されていません。ブラウザの設定で許可してください。"}};
       const me=rec;rec.onend=()=>{if(rec===me)rec=null;cb.s({state:"idle"})};
       try{rec.start()}catch(e){return Promise.reject(e)}
@@ -377,7 +386,8 @@ if(SR){
   dic.onFinal(({text})=>{finals=(finals+" "+text).trim();partial="";$("heard").textContent=finals});
   dic.onState(({state})=>{
     const was=listening;listening=state==="listening";micUI();
-    if(!was&&listening)recStart();
+    if(!was&&listening){recStart();watchdog()}
+    if(!listening)clearTimeout(wd);
     if(was&&!listening)recStop(false);
     if(was&&!listening)judge((finals+" "+partial).trim());
   });
