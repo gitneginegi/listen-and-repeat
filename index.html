@@ -103,7 +103,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19x</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19y</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -250,7 +250,7 @@ function myBtn(){const b=$("myv");if(b)b.style.display=myUrl?"":"none"}
 function playMine(){
   if(!myUrl)return;
   if(myAudio){stopMyAudio();return}
-  gen++;if(tts)try{tts.stop()}catch(e){}
+  aSess("playback");gen++;if(tts)try{tts.stop()}catch(e){}
   stopVoice();
   clearTimeout(replayT);
   const a=new Audio(myUrl);myAudio=a;
