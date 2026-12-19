@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19e</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19f</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -162,8 +162,11 @@ let voice="f";try{if(localStorage.getItem("lr-voice")==="m")voice="m"}catch(e){}
 function vcUI(){for(const b of $("vcs").querySelectorAll("button"))b.classList.toggle("on",b.dataset.v===voice)}
 $("vcs").onclick=e=>{const b=e.target.closest("button");if(!b)return;voice=b.dataset.v;try{localStorage.setItem("lr-voice",voice)}catch(_){}vcUI();if(!listening)speak(1)};
 vcUI();
-const va=new Audio();va.preload="auto";
-try{va.preservesPitch=true;va.webkitPreservesPitch=true}catch(e){}
+// iPhone では再生が終わったら audio 要素の中身を空にする（前の再生の状態が音声認識に残らないように）。
+// 要素自体は使い回す（作り直すと、タップなしの自動再生が iPhone で止められるため）
+const va=newAudio();
+function newAudio(){const a=new Audio();a.preload="auto";try{a.preservesPitch=true;a.webkitPreservesPitch=true}catch(e){}return a}
+function dropAudio(a){try{a.onended=a.onerror=null;a.pause();a.removeAttribute("src");a.load()}catch(e){}}
 function voiceBusy(){return !va.paused&&!va.ended}
 function stopVoice(){try{va.pause()}catch(e){}if("speechSynthesis" in window)speechSynthesis.cancel()}
 // iPhone の Safari は mp3（audio 要素）の再生直後に音声認識を始めると、何も聞こえない状態になる（WebKit bug 321436）。
@@ -197,7 +200,7 @@ async function speak(rate){
   const s=S[i],text=s.en;
   if(tts){try{await tts.speak(text,{language:"en",rate});return}catch(e){if(e&&e.code==="not_granted")tts=null;else return}}
   stopVoice();const g=++gen;
-  va.onended=()=>isIOS?primeThenListen(g):afterSpeak(g);
+  va.onended=()=>{if(isIOS){dropAudio(va);primeThenListen(g)}else afterSpeak(g)};
   va.onerror=()=>{if(g===gen)speakSynth(text,rate,g)};
   va.src="audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3";
   va.playbackRate=rate;va.defaultPlaybackRate=rate;
