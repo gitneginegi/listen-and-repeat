@@ -103,7 +103,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19n</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19o</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -309,7 +309,7 @@ $("mic").onclick=()=>{
   if(listening){dic.stop().catch(()=>{});return}
   gen++;listen();
 };
-let quietAt=0,goT=0;
+let quietAt=0,goT=0,srRuns=0,goSeq=0;
 function markQuiet(){quietAt=Date.now()}
 let micUsed=false,heardOnce=false,permPending=false,permAt=0,micPerm=null;
 const waitingPerm=()=>permPending&&Date.now()-permAt<20000;
@@ -341,7 +341,9 @@ function listen(retry){
   let wait=0;
   if(voiceBusy()||("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending)))wait=300;stopVoice();
   $("micNote").textContent="準備中…";
-  const go=()=>dic.start().then(()=>{if($("micNote").textContent==="準備中…")$("micNote").textContent=""}).catch(e=>{
+  // iPhone では2回目以降、最初の「話す」は空振りし、もう一度押すと聞き取れる（実機で確認）。
+  // その空振りを自動でやる：捨て用の聞き取りを一度始めて切り、それから本番の聞き取りを始める
+  const go0=()=>dic.start().then(()=>{if($("micNote").textContent==="準備中…")$("micNote").textContent=""}).catch(e=>{
     listening=false;micUI();
     const c=e&&(e.code||e.message||e);
     $("micNote").textContent=c==="not_granted"?"マイクが許可されていません。下の欄に入力して試せます。":"マイクを開始できませんでした。もう一度押してください。";
@@ -351,6 +353,8 @@ function listen(retry){
   // iPhone の Safari は、英文の再生や前の聞き取りが終わってすぐに聞き取りを始めると音を拾わないことがある。
   // 数秒あけると回復しやすい（WebKit bug 321436 の報告、実機でも「何回か押すと聞き取る」）ので、最後に静かになってから4秒あける
   if(isIOS)wait=Math.max(wait,4000-(Date.now()-quietAt));
+  const g0=gen,t0=++goSeq;
+  const go=()=>{if(!(isIOS&&dic.prime&&srRuns>0))return go0();dic.prime().then(()=>{if(g0===gen&&t0===goSeq&&!document.hidden)go0()})};
   clearTimeout(goT);
   wait>0?(goT=setTimeout(go,wait)):go();
 };
@@ -391,9 +395,13 @@ if(SR){
       rec.onresult=e=>{heardOnce=true;clearTimeout(wd);permPending=false;let fin="",tmp="";for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];(r.isFinal?(fin+=r[0].transcript):(tmp+=r[0].transcript))}if(fin)cb.f({text:fin});else cb.p({text:tmp})};
       rec.onerror=e=>{if(e.error==="no-speech")$("micNote").textContent="声が聞こえませんでした。もう一度「話す」を押してください。";if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("micNote").textContent="マイクが許可されていません。ブラウザの設定で許可してください。"}};
       const me=rec;rec.onend=()=>{if(rec===me)rec=null;cb.s({state:"idle"})};
-      try{rec.start()}catch(e){return Promise.reject(e)}
+      try{rec.start();srRuns++}catch(e){return Promise.reject(e)}
       return Promise.resolve();
     },
+    // 捨て用の聞き取り：始めて1.5秒で切る（終わればすぐ次へ）。結果は使わない
+    prime(){return new Promise(res=>{let p,done=false;const fin=()=>{if(done)return;done=true;if(p){p.onend=p.onresult=p.onerror=p.onstart=null;try{p.abort()}catch(e){}}setTimeout(res,400)};
+      try{p=new SR();p.lang="en-US";p.interimResults=false;p.continuous=false;p.onend=fin;p.onerror=()=>{};p.start()}catch(e){fin();return}
+      setTimeout(fin,1500)})},
     // iPhone の Safari は abort()/stop() で途中で切ると、マイクを放さなくなることがある（WebKit bug 321436 周辺の報告）。
     // iPhone では切らずに結果を無視し、音声認識が自然に終わる（数秒の無音で終わる）のを待つ。
     kill(hard){if(rec){const r=rec;rec=null;r.onend=r.onresult=r.onerror=r.onstart=null;if(hard||!isIOS)try{r.abort()}catch(e){}}},
