@@ -103,7 +103,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19q</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19r</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -325,7 +325,7 @@ window.addEventListener("focus",afterGrant);
 let wd=0,wdTry=0;
 function watchdog(){clearTimeout(wd);wd=setTimeout(()=>{
   if(!listening||finals||partial||document.hidden||!dic)return;
-  if(isIOS){if(dic.kill)dic.kill();markQuiet();recStop(true);listening=false;micUI();$("micNote").textContent="聞き取れませんでした。下の欄からキーボードのマイクで話してください。";return}
+  if(isIOS){if(dic.kill)dic.kill();markQuiet();recStop(true);listening=false;micUI();$("micNote").textContent="聞き取れませんでした。もう一度「話す」を押してください。";return}
   if(wdTry<1){wdTry++;if(dic.kill)dic.kill(true);recStop(true);listening=false;micUI();gen++;listen(true);$("micNote").textContent="聞き取りをやり直しました。もう一度どうぞ。"}
   else $("micNote").textContent="うまく聞き取れていません。「中止」を押してからやり直してください。";
 },7000)}
@@ -378,7 +378,6 @@ window.addEventListener("blur",()=>{if(listening&&!waitingPerm())shutdown()});
 render();
 
 // iPhone/iPad の Safari の音声認識は、一度使うと Safari を終了するまで音を拾わなくなることがある（2026年12月、実機で確認）。
-// iPhone でも「話す」ボタンは使えるようにしつつ、聞き取れないときのためにキーボードの音声入力欄も常に出しておく
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
   let rec=null,cb={};
@@ -410,7 +409,6 @@ if(SR){
     if(was&&!listening)judge((finals+" "+partial).trim());
   });
 }else{showKb()}
-if(isIOS&&dic)showKbBackup();
 }
 </script>
 </body>
