@@ -97,13 +97,13 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
   <h2>使い方</h2>
   <ol class="how">
     <li>「聞く」で英文を聞きます。読み上げの声は上の「女性の声／男性の声」で切り替えられます。</li>
-    <li>英文を聞いたら「話す」を押して、まねして言います。言い終わると自動で判定します。</li>
+    <li>英文を聞いたら「話す」を押して、まねして言います。言い終わると自動で判定します。iPhone では、音声が流れ終わってから20秒ほど待ってから「話す」を押してください。</li>
     <li>一致度 80% 以上で合格、次の文へ進めます。届かなければ同じ文をもう一度。</li>
     <li>途中でやめたいときは「中止」を押すと、音声もマイクも止まります。</li>
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20c</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20d</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -169,7 +169,8 @@ function dropAudio(a){try{a.onended=a.onerror=null;a.pause();a.removeAttribute("
 function voiceBusy(){return !va.paused&&!va.ended}
 function stopVoice(){try{va.pause()}catch(e){}if("speechSynthesis" in window)speechSynthesis.cancel()}
 // 英文が流れ終わっても自動では聞き取りを始めない（「話す」を押して始める）
-function afterSpeak(g){if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
+const WAIT20="音声が流れ終わってから20秒ほど待ってから「話す」を押してください。";
+function afterSpeak(g){if(isIOS&&g===gen&&!listening)$("micNote").textContent=WAIT20;if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
 const FEM=/jenny|aria|ava|emma|michelle|samantha|allison|susan|zoe|nicky|karen|serena|moira|tessa|kate|female|google us english/i,MAL=/guy|andrew|brian|christopher|eric|roger|steffan|davis|tony|alex|aaron|daniel|fred|tom|evan|nathan|rishi|oliver|male/i;
 function pickVoice(){
   const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));
