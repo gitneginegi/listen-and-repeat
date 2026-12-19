@@ -103,7 +103,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20d</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20e</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -170,7 +170,7 @@ function voiceBusy(){return !va.paused&&!va.ended}
 function stopVoice(){try{va.pause()}catch(e){}if("speechSynthesis" in window)speechSynthesis.cancel()}
 // 英文が流れ終わっても自動では聞き取りを始めない（「話す」を押して始める）
 const WAIT20="音声が流れ終わってから20秒ほど待ってから「話す」を押してください。";
-function afterSpeak(g){if(isIOS&&g===gen&&!listening)$("micNote").textContent=WAIT20;if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
+function afterSpeak(g){if(isIOS&&micUsed&&g===gen&&!listening)$("micNote").textContent=WAIT20;if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
 const FEM=/jenny|aria|ava|emma|michelle|samantha|allison|susan|zoe|nicky|karen|serena|moira|tessa|kate|female|google us english/i,MAL=/guy|andrew|brian|christopher|eric|roger|steffan|davis|tony|alex|aaron|daniel|fred|tom|evan|nathan|rishi|oliver|male/i;
 function pickVoice(){
   const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));
@@ -335,7 +335,7 @@ function watchdog(){clearTimeout(wd);wd=setTimeout(()=>{
 },7000)}
 function listen(retry){
   if(!retry)wdTry=0;
-  micUsed=true;
+  const firstUse=!micUsed;micUsed=true;
   if(!heardOnce&&micPerm!=="granted"){permPending=true;permAt=Date.now()}
   $("result").className="";micVis(true);
   clearTimeout(replayT);
@@ -354,9 +354,10 @@ function listen(retry){
   if(wait)markAudio();
   // iPhone の Safari は、英文の再生や前の聞き取りが終わってすぐに聞き取りを始めると音を拾わないことがある。
   // 数秒あけると回復しやすい（WebKit bug 321436 の報告、実機でも「何回か押すと聞き取る」）ので、最後に静かになってから4秒あける
-  if(isIOS)wait=Math.max(wait,4000-(Date.now()-quietAt));
+  // ページを開いて最初の聞き取りは待たなくても聞き取れる（実機で確認）ので、待つのは2回目から
+  if(isIOS&&!firstUse)wait=Math.max(wait,4000-(Date.now()-quietAt));
   // さらに実機では、英文などの音声が流れてから約20秒たたないとマイクがオンにならない（2026-12-19 確認）。その間は残り秒数を出して待ち、自動で始める
-  if(isIOS&&audioAt)wait=Math.max(wait,20000-(Date.now()-audioAt));
+  if(isIOS&&!firstUse&&audioAt)wait=Math.max(wait,20000-(Date.now()-audioAt));
   clearTimeout(goT);clearInterval(cdT);
   const end=Date.now()+wait;
   const cd=()=>{const n=Math.ceil((end-Date.now())/1000);$("micNote").textContent=n>1?"準備中… あと"+n+"秒":"準備中…"};
