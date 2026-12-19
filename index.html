@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19c</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19d</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -211,13 +211,12 @@ let recOK=false;
 function recMime(){for(const t of["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"])try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}return""}
 function stopMyAudio(){if(myAudio){myAudio.pause();myAudio=null}const b=$("myv");if(b){b.classList.remove("on");b.lastChild.textContent="自分の声を聞く"}}
 function clearMine(){stopMyAudio();if(myUrl){URL.revokeObjectURL(myUrl);myUrl=""}myBtn()}
-// 録音は音声認識より「先に」始める。iPhone では認識が始まった後にマイクを取りに行くと、認識側が音を受け取れなくなり1回目が空振りする
 function recStart(){
-  if(!recOK)return Promise.resolve();
+  if(!recOK)return;
   recStop(true);clearMine();
   const g=++recGen;
-  return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
-    if(g!==recGen||document.hidden){st.getTracks().forEach(t=>t.stop());return}
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
+    if(g!==recGen||!listening||document.hidden){st.getTracks().forEach(t=>t.stop());return}
     live.add(st);mrStream=st;const type=recMime(),chunks=[];
     let m;try{m=type?new MediaRecorder(st,{mimeType:type}):new MediaRecorder(st)}catch(e){endStream(st);return}
     mr=m;
@@ -332,11 +331,8 @@ function listen(retry){
   let wait=0;
   if(voiceBusy()||("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending)))wait=300;stopVoice();
   $("micNote").textContent="準備中…";
-  const lg=gen;
-  // 録音の準備が許可待ちなどで長引いても、4秒で見切って聞き取りは始める
-  const go=()=>Promise.race([recStart(),new Promise(r=>setTimeout(r,4000))]).then(()=>{if(lg!==gen||document.hidden){recStop(true);throw "cancelled"}return dic.start()}).then(()=>{if($("micNote").textContent==="準備中…")$("micNote").textContent=""}).catch(e=>{
-    if(e==="cancelled")return;
-    recStop(true);listening=false;micUI();
+  const go=()=>dic.start().then(()=>{if($("micNote").textContent==="準備中…")$("micNote").textContent=""}).catch(e=>{
+    listening=false;micUI();
     const c=e&&(e.code||e.message||e);
     $("micNote").textContent=c==="not_granted"?"マイクが許可されていません。下の欄に入力して試せます。":"マイクを開始できませんでした。もう一度押してください。";
     if(c==="not_granted"){dic=null;showKb()}
@@ -390,7 +386,7 @@ if(SR){
   dic.onFinal(({text})=>{finals=(finals+" "+text).trim();partial="";$("heard").textContent=finals});
   dic.onState(({state})=>{
     const was=listening;listening=state==="listening";micUI();
-    if(!was&&listening)watchdog()
+    if(!was&&listening){recStart();watchdog()}
     if(!listening)clearTimeout(wd);
     if(was&&!listening)recStop(false);
     if(was&&!listening)judge((finals+" "+partial).trim());
