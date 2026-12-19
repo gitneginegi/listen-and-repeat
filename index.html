@@ -80,7 +80,6 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     </div>
     <div class="row">
       <button class="mic" id="mic"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg><span id="micLabel">話す</span></button>
-      <button class="stop" id="stop" aria-label="中止"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>中止</button>
       <span id="micNote"></span>
     </div>
     <p id="kbHint" style="display:none;margin:0">このブラウザは音声認識に対応していません（iPhoneはSafari、AndroidはChromeで開いてください）。下の欄をタップし、キーボードのマイクボタンで話してから「判定」を押してください。</p>
@@ -99,11 +98,10 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「聞く」で英文を聞きます。読み上げの声は上の「女性の声／男性の声」で切り替えられます。</li>
     <li>英文を聞いたら「話す」を押して、まねして言います。言い終わると自動で判定します。iPhone では、音声が流れ終わってから20秒ほど待ってから「話す」を押してください。</li>
     <li>一致度 80% 以上で合格、次の文へ進めます。届かなければ同じ文をもう一度。</li>
-    <li>途中でやめたいときは「中止」を押すと、音声もマイクも止まります。</li>
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20g</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20h</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -331,7 +329,7 @@ function watchdog(){clearTimeout(wd);wd=setTimeout(()=>{
   if(!listening||finals||partial||document.hidden||!dic)return;
   if(isIOS){if(dic.kill)dic.kill();markQuiet();recStop(true);listening=false;micUI();$("micNote").textContent="聞き取れませんでした。もう一度「話す」を押してください。";return}
   if(wdTry<1){wdTry++;if(dic.kill)dic.kill(true);recStop(true);listening=false;micUI();gen++;listen(true);$("micNote").textContent="聞き取りをやり直しました。もう一度どうぞ。"}
-  else $("micNote").textContent="うまく聞き取れていません。「中止」を押してからやり直してください。";
+  else $("micNote").textContent="うまく聞き取れていません。もう一度「話す」を押してください。";
 },7000)}
 function listen(retry){
   if(!retry)wdTry=0;
@@ -375,8 +373,6 @@ function shutdown(){
   stopVoice();
 }
 const STOPPED="止めました。「聞く」か「話す」で再開できます。";
-// iPhone の Safari は音声認識を止めてもマイクを放さないため、中止はページを読み込み直して完全にリセットする（今のレベルと文は保存済み）
-$("stop").onclick=()=>{shutdown();if(isIOS&&micUsed){try{sessionStorage.setItem("lr-stopped","1")}catch(e){}location.reload();return}$("micNote").textContent=STOPPED};
 try{if(sessionStorage.getItem("lr-stopped")){sessionStorage.removeItem("lr-stopped");$("micNote").textContent=STOPPED}}catch(e){}
 // iPhone ではホームに戻るなどでページが隠れたら、マイクを一度でも使っていればページを読み込み直してマイクを放す
 let reloading=false;
