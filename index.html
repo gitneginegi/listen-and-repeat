@@ -34,7 +34,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 button:disabled{opacity:.45;cursor:default}
 .play{background:#fff;color:var(--blue)}
 .mic{background:var(--sun);color:#11142a;font-size:19px;min-height:64px;padding:0 30px}
-.mic.ready{box-shadow:0 0 0 4px #fff}
 .mic.on{background:var(--miss);color:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 10px rgb(255 90 95 / .3)}}
 @media (prefers-reduced-motion:reduce){.mic.on{animation:none}}
@@ -105,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-19h</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-19i</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -170,12 +169,6 @@ function newAudio(){const a=new Audio();a.preload="auto";try{a.preservesPitch=tr
 function dropAudio(a){try{a.onended=a.onerror=null;a.pause();a.removeAttribute("src");a.load()}catch(e){}}
 function voiceBusy(){return !va.paused&&!va.ended}
 function stopVoice(){try{va.pause()}catch(e){}if("speechSynthesis" in window)speechSynthesis.cancel()}
-// iPhone の Safari は mp3（audio 要素）の再生後に「自動で」音声認識を始めると、何も聞こえない状態になる（WebKit bug 321436）。
-// 手で「話す」を押した場合は確実に動くので、iPhone では mp3 の再生後は自動で始めず、「話す」を押してもらう。
-function askToSpeak(g){
-  if(!(g===gen&&dic&&!listening&&!document.hidden))return;
-  micVis(true);$("mic").classList.add("ready");$("micNote").textContent="「話す」を押して言ってみましょう";
-}
 function afterSpeak(g){if(g===gen&&$("auto").checked&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
 const FEM=/jenny|aria|ava|emma|michelle|samantha|allison|susan|zoe|nicky|karen|serena|moira|tessa|kate|female|google us english/i,MAL=/guy|andrew|brian|christopher|eric|roger|steffan|davis|tony|alex|aaron|daniel|fred|tom|evan|nathan|rishi|oliver|male/i;
 function pickVoice(){
@@ -198,7 +191,10 @@ async function speak(rate){
   const s=S[i],text=s.en;
   if(tts){try{await tts.speak(text,{language:"en",rate});return}catch(e){if(e&&e.code==="not_granted")tts=null;else return}}
   stopVoice();const g=++gen;
-  va.onended=()=>{if(isIOS){dropAudio(va);askToSpeak(g)}else afterSpeak(g)};
+  // iPhone の Safari は mp3（audio 要素）を一度鳴らすと、その後の音声認識が音を拾えなくなる（WebKit bug 321436、実機で確認）。
+  // iPhone では mp3 を使わず、以前安定していた端末の読み上げで流す（女性／男性の切り替えは端末の声から選ぶ）
+  if(isIOS)return speakSynth(text,rate,g);
+  va.onended=()=>afterSpeak(g);
   va.onerror=()=>{if(g===gen)speakSynth(text,rate,g)};
   va.src="audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3";
   va.playbackRate=rate;va.defaultPlaybackRate=rate;
@@ -330,7 +326,6 @@ function watchdog(){clearTimeout(wd);wd=setTimeout(()=>{
   else $("micNote").textContent="うまく聞き取れていません。「中止」を押してからやり直してください。";
 },7000)}
 function listen(retry){
-  $("mic").classList.remove("ready");
   if(!retry)wdTry=0;
   micUsed=true;
   if(!heardOnce&&micPerm!=="granted"){permPending=true;permAt=Date.now()}
