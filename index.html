@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20x</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20y</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -281,6 +281,18 @@ function playMine(){
   aSess("playback");gen++;if(tts)try{tts.stop()}catch(e){}
   stopVoice();
   clearTimeout(replayT);
+  // iPhone（Web Audio 版）では自分の声を Web Audio で流し、録音の一番大きいところに合わせて音量を自動で上げる（最大8倍）
+  if(WA){const url=myUrl,me={src:null,pause(){const x=this.src;this.src=null;if(x)try{x.onended=null;x.stop()}catch(e){}}};myAudio=me;
+    const b=$("myv");b.classList.add("on");b.lastChild.textContent="停止";
+    (async()=>{try{const c=waCtx();const ab=await (await fetch(url)).arrayBuffer();
+      const buf=await new Promise((ok,ng)=>{const r=c.decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)});
+      if(myAudio!==me)return;
+      let pk=0;for(let ch=0;ch<buf.numberOfChannels;ch++){const d=buf.getChannelData(ch);for(let k=0;k<d.length;k++){const v=Math.abs(d[k]);if(v>pk)pk=v}}
+      const g=c.createGain();g.gain.value=pk>0?Math.min(8,0.9/pk):1;
+      const src=c.createBufferSource();src.buffer=buf;src.connect(g);g.connect(c.destination);me.src=src;
+      src.onended=()=>{markAudio();if(myAudio===me)stopMyAudio()};src.start()}
+    catch(e){if(myAudio===me)stopMyAudio()}})();
+    return}
   const a=new Audio(myUrl);myAudio=a;
   const b=$("myv");b.classList.add("on");b.lastChild.textContent="停止";
   a.onended=a.onerror=()=>{markAudio();if(myAudio===a)stopMyAudio()};
