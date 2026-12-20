@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20s</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20t</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -169,16 +169,33 @@ vcUI();
 // iPhone では再生が終わったら audio 要素の中身を空にする（前の再生の状態が音声認識に残らないように）。
 // 要素自体は使い回す（作り直すと、タップなしの自動再生が iPhone で止められるため）
 const va=newAudio();
-function releaseMic(){try{va.onended=va.onerror=null;va.src="audio/silence.mp3";va.playbackRate=1;const p=va.play();if(p)p.catch(()=>{})}catch(e){}}
+// iPhone は英文を <audio> ではなく Web Audio（AudioContext）で流す試し（2026-12-20）。<audio> で流すと音声認識が約25秒使えなくなるため。
+// Web Audio 版では25秒待ちをやめる。?wa=0 で今までの <audio> と25秒待ちに戻せる
+const AC=window.AudioContext||window.webkitAudioContext;
+const WA=!!((/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))&&AC&&!/[?&]wa=0/.test(location.search));
+const QUIET_MS=WA?0:25000;
+if(WA)$("ver").textContent+=" WebAudio";
+let actx=null,waSrc=null;const waBufs=new Map();
+function waCtx(){if(!actx)actx=new AC();if(actx.state!=="running")actx.resume().catch(()=>{});return actx}
+async function waBuf(url){if(waBufs.has(url))return waBufs.get(url);const ab=await (await fetch(url)).arrayBuffer();const b=await new Promise((ok,ng)=>{const r=waCtx().decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)});waBufs.set(url,b);return b}
+function waStop(){const s=waSrc;waSrc=null;if(s)try{s.onended=null;s.stop()}catch(e){}}
+async function waPlay(url,rate,onend,onerr){
+  const c=waCtx();waStop();const me={};waSrc=me;
+  try{const b=await waBuf(url);if(waSrc!==me)return;
+    const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=rate;s.connect(c.destination);
+    s.onended=()=>{if(waSrc===s){waSrc=null;onend&&onend()}};waSrc=s;s.start()}
+  catch(e){if(waSrc===me){waSrc=null;onerr&&onerr(e)}}
+}
+function releaseMic(){if(WA){waPlay("audio/silence.mp3",1,null,null);return}try{va.onended=va.onerror=null;va.src="audio/silence.mp3";va.playbackRate=1;const p=va.play();if(p)p.catch(()=>{})}catch(e){}}
 function newAudio(){const a=new Audio();a.preload="auto";try{a.preservesPitch=true;a.webkitPreservesPitch=true}catch(e){}return a}
 function dropAudio(a){try{a.onended=a.onerror=null;a.pause();a.removeAttribute("src");a.load()}catch(e){}}
-function voiceBusy(){return !va.paused&&!va.ended}
-function stopVoice(){try{va.pause()}catch(e){}if("speechSynthesis" in window)speechSynthesis.cancel()}
+function voiceBusy(){return !!waSrc||(!va.paused&&!va.ended)}
+function stopVoice(){waStop();try{va.pause()}catch(e){}if("speechSynthesis" in window)speechSynthesis.cancel()}
 // 英文が流れ終わっても自動では聞き取りを始めない（「話す」を押して始める）
 // iPhone では音声が終わったら、「話す」を押さなくても25秒の残りを数えて見せる
 let waitCdT=0;
-function waitCountdown(g){clearInterval(waitCdT);const tick=()=>{if(g!==gen||listening||!quietAt){clearInterval(waitCdT);return}if($("result").className==="show"){clearInterval(waitCdT);$("micNote").textContent="";return}const n=Math.ceil((25000-(Date.now()-quietAt))/1000);if(n>0)$("micNote").textContent="あと"+n+"秒で「話す」が使えます";else{clearInterval(waitCdT);$("micNote").textContent="「話す」を押してください"}};tick();waitCdT=setInterval(tick,500)}
-function afterSpeak(g){if(isIOS&&micUsed&&g===gen&&!listening)waitCountdown(g);if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
+function waitCountdown(g){clearInterval(waitCdT);const tick=()=>{if(g!==gen||listening||!quietAt){clearInterval(waitCdT);return}if($("result").className==="show"){clearInterval(waitCdT);$("micNote").textContent="";return}const n=Math.ceil((QUIET_MS-(Date.now()-quietAt))/1000);if(n>0)$("micNote").textContent="あと"+n+"秒で「話す」が使えます";else{clearInterval(waitCdT);$("micNote").textContent="「話す」を押してください"}};tick();waitCdT=setInterval(tick,500)}
+function afterSpeak(g){if(isIOS&&!WA&&micUsed&&g===gen&&!listening)waitCountdown(g);if(false&&g===gen&&dic&&!listening&&!document.hidden)setTimeout(()=>{if(g===gen&&!listening&&!document.hidden)listen()},250)}
 const FEM=/jenny|aria|ava|emma|michelle|samantha|allison|susan|zoe|nicky|karen|serena|moira|tessa|kate|female|google us english/i,MAL=/guy|andrew|brian|christopher|eric|roger|steffan|davis|tony|alex|aaron|daniel|fred|tom|evan|nathan|rishi|oliver|male/i;
 function pickVoice(){
   const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));
@@ -203,6 +220,7 @@ async function speak(rate){
   if(!heardSent){heardSent=true;if($("result").className!=="show")micVis(true)}
   if(tts){try{await tts.speak(text,{language:"en",rate});return}catch(e){if(e&&e.code==="not_granted")tts=null;else return}}
   stopVoice();const g=++gen;
+  if(WA){waPlay("audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3",rate,()=>{markAudio();afterSpeak(g)},()=>{if(g===gen)speakSynth(text,rate,g)});return}
   va.onended=()=>{markAudio();afterSpeak(g)};
   va.onerror=()=>{if(g===gen)speakSynth(text,rate,g)};
   va.src="audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3";
@@ -365,7 +383,7 @@ function listen(retry){
   // 数秒あけると回復しやすい（WebKit bug 321436 の報告、実機でも「何回か押すと聞き取る」）ので、最後に静かになってから4秒あける
   // ページを開いて最初の聞き取りは待たなくても聞き取れる（実機で確認）ので、待つのは2回目から
   // さらに実機では、英文などの音声や前の聞き取りが終わってから約25秒たたないとマイクがオンにならない（2026-12-19 確認）。その間は残り秒数を出して待ち、自動で始める
-  if(isIOS&&!firstUse)wait=Math.max(wait,25000-(Date.now()-quietAt));
+  if(isIOS&&!firstUse)wait=Math.max(wait,QUIET_MS-(Date.now()-quietAt));
   clearTimeout(goT);clearInterval(cdT);clearInterval(waitCdT);
   const end=Date.now()+wait;
   const cd=()=>{const n=Math.ceil((end-Date.now())/1000);$("micNote").textContent=n>1?"準備中… あと"+n+"秒":"準備中…"};
