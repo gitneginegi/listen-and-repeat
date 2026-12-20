@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>Turn on “Record my voice” to replay what you just said with “Hear my voice” after each check (the recording stays on this device and is never saved or sent). On iPhone, the mic indicator may stay on until you close the Safari tab.</li>
   </ol>
 </main>
-<footer>Prototype (<span id="ver">v2026-12-20v</span>). Pass mark is 80%. Scoring is based on speech recognition, not a detailed pronunciation assessment.</footer>
+<footer>Prototype (<span id="ver">v2026-12-20w</span>). Pass mark is 80%. Scoring is based on speech recognition, not a detailed pronunciation assessment.</footer>
 
 <script>
 {
@@ -176,15 +176,19 @@ const WA=!!((/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==
 const QUIET_MS=WA?0:25000;
 if(WA)$("ver").textContent+=" WebAudio";
 let actx=null,waSrc=null;const waBufs=new Map();
-function waCtx(){if(!actx)actx=new AC();if(actx.state!=="running")actx.resume().catch(()=>{});return actx}
+// 再生していないときは AudioContext を止める（動いたままだと iPhone がマイク後の小さい音量のまま切り替わらないため）
+// 音量は少し持ち上げ、割れないようにリミッターをかける
+let waOut=null;
+function waIdle(){if(actx&&!waSrc&&actx.state==="running")actx.suspend().catch(()=>{})}
+function waCtx(){if(!actx){actx=new AC();const g=actx.createGain();g.gain.value=1.8;const l=actx.createDynamicsCompressor();l.threshold.value=-3;l.knee.value=0;l.ratio.value=20;l.attack.value=0.002;l.release.value=0.1;g.connect(l);l.connect(actx.destination);waOut=g}if(actx.state!=="running")actx.resume().catch(()=>{});return actx}
 async function waBuf(url){if(waBufs.has(url))return waBufs.get(url);const ab=await (await fetch(url)).arrayBuffer();const b=await new Promise((ok,ng)=>{const r=waCtx().decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)});waBufs.set(url,b);return b}
-function waStop(){const s=waSrc;waSrc=null;if(s)try{s.onended=null;s.stop()}catch(e){}}
+function waStop(){const s=waSrc;waSrc=null;if(s)try{s.onended=null;s.stop()}catch(e){}waIdle()}
 async function waPlay(url,rate,onend,onerr){
   const c=waCtx();waStop();const me={};waSrc=me;
   try{const b=await waBuf(url);if(waSrc!==me)return;
-    const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=rate;s.connect(c.destination);
-    s.onended=()=>{if(waSrc===s){waSrc=null;onend&&onend()}};waSrc=s;s.start()}
-  catch(e){if(waSrc===me){waSrc=null;onerr&&onerr(e)}}
+    const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=rate;s.connect(waOut);
+    s.onended=()=>{if(waSrc===s){waSrc=null;waIdle();onend&&onend()}};waSrc=s;s.start()}
+  catch(e){if(waSrc===me){waSrc=null;waIdle();onerr&&onerr(e)}}
 }
 function releaseMic(){if(WA){waPlay("audio/silence.mp3",1,null,null);return}try{va.onended=va.onerror=null;va.src="audio/silence.mp3";va.playbackRate=1;const p=va.play();if(p)p.catch(()=>{})}catch(e){}}
 function newAudio(){const a=new Audio();a.preload="auto";try{a.preservesPitch=true;a.webkitPreservesPitch=true}catch(e){}return a}
