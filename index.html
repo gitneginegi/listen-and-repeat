@@ -71,7 +71,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
   <h1>リスンアンドリピート</h1>
   <div class="count"><select id="pos" aria-label="何問目から始めるか選ぶ"><option>1</option></select> / <span id="tot">10</span></div>
 </header>
-<div class="top" style="max-width:820px;margin:0 auto;padding:0 16px"><div class="row" id="lvs" style="margin-bottom:6px"></div><div class="row" id="vcs" style="margin-bottom:6px"><span style="font-weight:500;font-size:13px">読み上げ</span><button class="lvb" data-v="f">女性の声</button><button class="lvb" data-v="m">男性の声</button></div><ol id="dots"></ol><div id="nav" class="row" style="display:none;margin-bottom:10px"><button class="lvb" id="prev">前の文</button><button class="lvb" id="skip">次の文</button><button class="lvb" id="shuf">順番をシャッフル</button><div id="bar"><i></i></div></div></div>
+<div class="top" style="max-width:820px;margin:0 auto;padding:0 16px"><div class="row" id="lvs" style="margin-bottom:6px"></div><div class="row" id="vcs" style="margin-bottom:6px"><span style="font-weight:500;font-size:13px">読み上げ</span><button class="lvb" data-v="f">女性の声</button><button class="lvb" data-v="m">男性の声</button></div><ol id="dots"></ol><div id="nav" class="row" style="display:none;margin-bottom:10px"><button class="lvb" id="prev">前の文</button><button class="lvb" id="skip">次の文</button><button class="lvb" id="shuf">順番をシャッフル</button></div></div>
 
 <section class="band">
   <div class="card">
@@ -106,7 +106,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-21a</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-21b</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -148,7 +148,6 @@ function render(hit){
   }).join(" ");
   $("tot").textContent=S.length;
   const big=S.length>30;$("nav").style.display=big?"flex":"none";$("dots").style.display=big?"none":"flex";
-  $("bar").firstChild.style.width=(100*(i+1)/S.length)+"%";
   try{localStorage.setItem("lr-pos-"+lv,i)}catch(e){}
   if(!big)$("dots").innerHTML=S.map((_,j)=>`<li class="${done.has(j)?"ok":""} ${j===i?"now":""}">${j+1}</li>`).join("");
 }
