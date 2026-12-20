@@ -104,7 +104,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-20y</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-20z</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -178,9 +178,11 @@ if(WA)$("ver").textContent+=" WebAudio";
 let actx=null,waSrc=null;const waBufs=new Map();
 function waCtx(){if(!actx)actx=new AC();if(actx.state!=="running")actx.resume().catch(()=>{});return actx}
 async function waBuf(url){if(waBufs.has(url))return waBufs.get(url);const ab=await (await fetch(url)).arrayBuffer();const b=await new Promise((ok,ng)=>{const r=waCtx().decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)});waBufs.set(url,b);return b}
+// 英文や自分の声を流すときは、「再生用」に切り替えたあとで AudioContext を作り直す（マイクのあとの小さい音量を引きずらないように）
+function waFresh(){if(actx){const o=actx;actx=null;try{o.close()}catch(e){}}return waCtx()}
 function waStop(){const s=waSrc;waSrc=null;if(s)try{s.onended=null;s.stop()}catch(e){}}
-async function waPlay(url,rate,onend,onerr){
-  const c=waCtx();waStop();const me={};waSrc=me;
+async function waPlay(url,rate,onend,onerr,fresh){
+  waStop();const c=fresh?waFresh():waCtx();const me={};waSrc=me;
   try{const b=await waBuf(url);if(waSrc!==me)return;
     const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=rate;s.connect(c.destination);
     s.onended=()=>{if(waSrc===s){waSrc=null;onend&&onend()}};waSrc=s;s.start()}
@@ -220,7 +222,7 @@ async function speak(rate){
   if(!heardSent){heardSent=true;if($("result").className!=="show")micVis(true)}
   if(tts){try{await tts.speak(text,{language:"en",rate});return}catch(e){if(e&&e.code==="not_granted")tts=null;else return}}
   stopVoice();const g=++gen;
-  if(WA){waPlay("audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3",rate,()=>{markAudio();afterSpeak(g)},()=>{if(g===gen)speakSynth(text,rate,g)});return}
+  if(WA){waPlay("audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3",rate,()=>{markAudio();afterSpeak(g)},()=>{if(g===gen)speakSynth(text,rate,g)},true);return}
   va.onended=()=>{markAudio();afterSpeak(g)};
   va.onerror=()=>{if(g===gen)speakSynth(text,rate,g)};
   va.src="audio/"+voice+"/"+String(s.k+1).padStart(3,"0")+".mp3";
@@ -284,7 +286,7 @@ function playMine(){
   // iPhone（Web Audio 版）では自分の声を Web Audio で流し、録音の一番大きいところに合わせて音量を自動で上げる（最大8倍）
   if(WA){const url=myUrl,me={src:null,pause(){const x=this.src;this.src=null;if(x)try{x.onended=null;x.stop()}catch(e){}}};myAudio=me;
     const b=$("myv");b.classList.add("on");b.lastChild.textContent="停止";
-    (async()=>{try{const c=waCtx();const ab=await (await fetch(url)).arrayBuffer();
+    (async()=>{try{const c=waFresh();const ab=await (await fetch(url)).arrayBuffer();
       const buf=await new Promise((ok,ng)=>{const r=c.decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)});
       if(myAudio!==me)return;
       let pk=0;for(let ch=0;ch<buf.numberOfChannels;ch++){const d=buf.getChannelData(ch);for(let k=0;k<d.length;k++){const v=Math.abs(d[k]);if(v>pk)pk=v}}
