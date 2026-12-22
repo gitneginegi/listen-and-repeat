@@ -58,6 +58,7 @@ svg{width:20px;height:20px;fill:currentColor}
 #typed.show{display:flex}
 #typed input{flex:1;font:16px Lexend,sans-serif;min-height:48px;border-radius:12px;border:0;padding:0 14px}
 main{padding-top:22px;padding-bottom:30px}
+.band{padding-bottom:40px}
 h2{font-size:20px;margin:0 0 8px}
 ol.how{padding-left:1.2em;margin:0;max-width:62ch}
 label.tog{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer;font-weight:500}
@@ -110,7 +111,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-22g</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-22h</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -292,7 +293,9 @@ function recStop(drop){
   if(drop){recGen++;killAllStreams()}
   else if(st)setTimeout(()=>endStream(st),1200);
 }
-function myBtn(){const b=$("myv");if(b)b.style.display=myUrl?"":"none"}
+function myBtn(){const b=$("myv");if(b)b.style.display=myUrl?"":"none";showResult()}
+// 結果の枠が iPhone Safari の下のアドレスバーに隠れないよう、枠の下まで見える位置にスクロールする
+function showResult(){const r=$("result");if(r.className!=="show")return;requestAnimationFrame(()=>{const b=r.getBoundingClientRect(),vh=window.visualViewport?visualViewport.height:innerHeight,gap=110;if(b.bottom>vh-gap)window.scrollBy({top:b.bottom-(vh-gap),behavior:"smooth"})})}
 function playMine(){
   if(!myUrl)return;
   if(myAudio){stopMyAudio();return}
@@ -334,7 +337,7 @@ function judge(said){
     :`<button class="next" id="again">もう一度聞いて言う</button>${tries>=3?`<button class="ghost" id="go">次へ進む</button>`:""}`;
   if(recOK){$("after").insertAdjacentHTML("beforeend",`<button class="ghost" id="myv" style="display:none"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>自分の声を聞く</span></button>`);$("myv").onclick=playMine;myBtn()}
   render(r.hit);
-  $("result").className="show";micVis(false);
+  $("result").className="show";micVis(false);setTimeout(showResult,0);
   const g=$("go");if(g)g.onclick=()=>{stopMyAudio();i=last?0:i+1;if(last)done.clear();reset();speak(1)};
   $("again").onclick=()=>{stopMyAudio();$("result").className="";micVis(true);$("heard").textContent="";render();speak(1)};
 }
