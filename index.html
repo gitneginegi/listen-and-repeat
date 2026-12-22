@@ -110,7 +110,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-22b</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-22c</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -243,7 +243,7 @@ async function speak(rate){
   if(p)p.then(()=>{va.playbackRate=rate}).catch(e=>{if(g===gen&&!(e&&e.name==="AbortError"))speakSynth(text,rate,g)});
 }
 
-// iPhone ではエコー除去などを切る（オンだと iPhone が通話用の音声処理に切り替わり、そのあと英文の音がずっと小さくなるため）
+// iPhone でエコー除去などを切ると、自分の声が再生されずマイクも放されなくなった（2026-12-22 実機）ので切らない
 // --- 自分の声の録音（音声認識と同時に MediaRecorder で録る） ---
 let mr=null,mrStream=null,myUrl="",myAudio=null,recGen=0;
 // iPhone/iPad の Safari は、録音（getUserMedia）と音声認識を併用すると、録音を止めてもタブを閉じるまでマイクを放さない。
@@ -263,7 +263,7 @@ function recStart(){
   if(!recOK)return;
   recStop(true);clearMine();
   const g=++recGen;
-  navigator.mediaDevices.getUserMedia({audio:isIOS?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
     if(g!==recGen||!listening||document.hidden){st.getTracks().forEach(t=>t.stop());return}
     live.add(st);mrStream=st;const type=recMime(),chunks=[];
     let m;try{m=type?new MediaRecorder(st,{mimeType:type}):new MediaRecorder(st)}catch(e){endStream(st);return}
