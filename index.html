@@ -110,7 +110,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-22f</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-22g</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -432,8 +432,8 @@ try{if(sessionStorage.getItem("lr-stopped")){sessionStorage.removeItem("lr-stopp
 // iPhone ではホームに戻るなどでページが隠れたら、マイクを一度でも使っていればページを読み込み直してマイクを放す
 let reloading=false;
 // 試し用（2026-12-22）：auto にしてからスワイプでマイクが放されなくなったので、隠れたときの音声セッションの設定を URL で選べるようにする
-// ?hide=par → play-and-record、?hide=pb → playback、?hide=amb → ambient、?hide=none → 何もしない（標準）
-const HIDE={par:"play-and-record",pb:"playback",amb:"ambient"}[(location.search.match(/[?&]hide=(\w+)/)||[])[1]]||"";
+// ?hide=par → play-and-record、?hide=pb → playback、?hide=amb → ambient、?hide=none → 何もしない。実機で par だけが正しく動いたので par を標準にする
+const HIDE={par:"play-and-record",pb:"playback",amb:"ambient"}[(location.search.match(/[?&]hide=(\w+)/)||[])[1]||"par"]||"";
 function hideSess(){if(HIDE&&isIOS)try{if(navigator.audioSession)navigator.audioSession.type=HIDE}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)return;shutdown();hideSess();if(isIOS&&micUsed&&!reloading){reloading=true;location.reload()}});
 window.addEventListener("pagehide",shutdown);
