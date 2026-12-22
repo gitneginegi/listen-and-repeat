@@ -110,7 +110,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-22d</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2026-12-22e</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -229,7 +229,8 @@ function speakSynth(text,rate,g){
 }
 // iPhone はマイクを使ったあと音声が通話用の小さい音量のままになるので、再生の前に「再生用」に切り替え、聞き取りの前に（待ち時間の前に）録音もできる設定に切り替える
 // 音が小さくなる件の試し用（2026-12-22）：URL に ?as=0 で音声セッションの切り替えを一切しない、?as=pb で「録音もできる設定」への切り替えだけしない、?as=auto でその代わりに auto にする
-const AS=(location.search.match(/[?&]as=(\w+)/)||[])[1]||"";
+// 実機（2026-12-22）では auto がいちばん音が小さくなりにくく録音もできたので、auto を標準にする。?as=par で以前の play-and-record に戻せる
+const AS=(location.search.match(/[?&]as=(\w+)/)||[])[1]||"auto";
 function aSess(t){if(AS==="0")return;if(t==="play-and-record"){if(AS==="pb")return;if(AS==="auto")t="auto"}if(isIOS)try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
 async function speak(rate){
   const s=S[i],text=s.en;aSess("playback");
