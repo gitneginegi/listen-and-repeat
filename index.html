@@ -66,10 +66,9 @@ label.tog input{width:20px;height:20px}
 /* 上段（レベル・声・移動）は小さめにまとめる */
 .top .row{gap:6px}.top .lvb{min-height:34px;padding:0 12px;font-size:13px}
 .pn{display:inline-flex;gap:6px;margin-left:auto}.top .pn .lvb{min-width:38px;justify-content:center;font-size:16px}
-/* 1段目：聞く・ゆっくり・例文を隠す／2段目：録音と、小さめの「覚えた」（右端） */
-#knowB{min-height:40px;padding:0 14px;font-size:14px;margin-left:auto}
-@media (max-width:480px){.playw{gap:10px 8px}.playw .play,.playw #slow{padding:0 16px}.playw label.tog{gap:6px;font-size:15px}}
-@media (max-width:350px){.playw .play,.playw #slow{padding:0 11px;font-size:15px}.playw label.tog{gap:4px;font-size:14px}}
+/* 1段目：聞く・ゆっくり・例文を隠す／2段目：録音と「覚えた」のチェック */
+@media (max-width:480px){.playw{gap:10px 8px}.playw .play,.playw .ghost{padding:0 15px}.playw label.tog{gap:6px;font-size:15px}}
+@media (max-width:374px){.playw .play,.playw .ghost{padding:0 11px;font-size:15px}.playw label.tog{gap:4px;font-size:14px}}
 /* 「覚えた」の取り消しと一覧 */
 #undo{display:none;align-items:center;gap:10px;margin:0;font-size:15px}#undo.show{display:flex}
 #undo button{min-height:44px;padding:0 16px;font-size:15px}
@@ -100,9 +99,9 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <div class="row playw">
       <button class="play" id="play"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>聞く</button>
       <button class="ghost" id="slow">ゆっくり</button>
-      <label class="tog"><input type="checkbox" id="hide" autocomplete="off" checked> 例文を隠す</label>
+      <button class="ghost" id="hide">例文を見る</button>
       <label class="tog" id="recTog"><input type="checkbox" id="recOn"> 自分の声も録音</label>
-      <button class="ghost" id="knowB">覚えた</button>
+      <label class="tog"><input type="checkbox" id="knowB" autocomplete="off"> 覚えた</label>
     </div>
     <div class="row microw">
       <button class="mic" id="mic"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg><span id="micLabel">話す</span></button>
@@ -122,16 +121,16 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
   <h2>使い方</h2>
   <ol class="how">
     <li>「聞く」で英文を聞きます。読み上げの声は上の「女性の声／男性の声」で切り替えられます。隣の「&lt;」「&gt;」で前の文・次の文に移れます。</li>
-    <li>「例文を隠す」を外すと英文が見えます。黄色い字は強く読む語、「/」は意味の区切りです（一般的なルールで付けた目安なので、読み上げの声と少し違うことがあります）。</li>
+    <li>「例文を見る」を押すと英文が見え、「例文を隠す」でまた隠せます。黄色い字は強く読む語、「/」は意味の区切りです（一般的なルールで付けた目安なので、読み上げの声と少し違うことがあります）。</li>
     <li>英文を聞いたら「話す」を押して、まねして言います。言い終わると自動で判定します。</li>
     <li>一致度 80% 以上で合格、次の文へ進めます。届かなければ同じ文をもう一度。</li>
     <li>「出題順」で「順番」と「ランダム」を切り替えられます。</li>
-    <li>「覚えた」を押すと、その文は次から出ません。押し間違えたら「元に戻す」、あとから戻すときは下の「覚えた文」を開きます。記録はこの端末のブラウザの中に残ります。</li>
+    <li>「覚えた」にチェックを入れると次の文に移り、その文は次から出ません。間違えたら「元に戻す」、あとから戻すときは下の「覚えた文」を開きます。記録はこの端末のブラウザの中に残ります。</li>
     <li>「自分の声も録音」をオンにすると、判定のあとに出る「自分の声を聞く」で、いま話した自分の声を聞き返せます（録音はこの端末の中だけで使い、保存や送信はしません）。iPhone ではオンにすると、Safari のタブを閉じるまでマイクの表示が残ることがあります。</li>
   </ol>
   <details id="knownBox"><summary>覚えた文（<span id="knownN">0</span>）</summary><ul id="knownList"></ul></details>
 </main>
-<footer>試作版です（<span id="ver">v2027-01-01a</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2027-01-01b</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
@@ -420,7 +419,9 @@ ordUI();
 // 「覚えた」：別のタブで付けた分を消さないよう、保存の直前に読み直す
 function setKnown(en,on){loadKnown();on?known.add(en):known.delete(en);lsSet("lr-known",JSON.stringify([...known]))}
 let undoEn="";
-$("knowB").onclick=()=>{
+// チェックを入れたら次の文へ移るので、チェックは外した状態に戻す
+$("knowB").onchange=()=>{
+  $("knowB").checked=false;
   if(listening||!S.length)return;hush();
   undoEn=S[i].en;setKnown(undoEn,true);build(undoEn);reset();knownUI();$("undo").className="show";speak(1);
 };
@@ -441,9 +442,10 @@ $("prevS").onclick=()=>move(-1);
 $("nextS").onclick=()=>move(1);
 $("play").onclick=()=>speak(1);
 $("slow").onclick=()=>speak(0.75);
-window.addEventListener("pageshow",()=>{$("hide").checked=true;setHide(true)});
-function setHide(v){$("en").classList.toggle("hide",v);$("jp").classList.toggle("hide",v)}
-$("hide").onchange=e=>setHide(e.target.checked);
+window.addEventListener("pageshow",()=>{setHide(true)});
+let hidden=true;
+function setHide(v){hidden=v;$("hide").textContent=v?"例文を見る":"例文を隠す";$("en").classList.toggle("hide",v);$("jp").classList.toggle("hide",v)}
+$("hide").onclick=()=>setHide(!hidden);
 $("typed").onsubmit=e=>{e.preventDefault();clearTimeout(kbT);judge($("typedIn").value);$("typedIn").value="";$("typedIn").blur()};
 // キーボードの音声入力：文字が入ってから1.8秒止まったら自動で判定
 let kbT=0;
@@ -507,7 +509,7 @@ function listen(retry){
 };
 
 build(lsGet(curKey()));knownUI();
-$("hide").checked=true;setHide(true);
+setHide(true);
 function shutdown(){
   gen++;clearTimeout(replayT);clearTimeout(goT);clearInterval(cdT);clearInterval(waitCdT);if(tts)try{tts.stop()}catch(e){}
   if(dic&&dic.kill)dic.kill();
