@@ -66,6 +66,10 @@ label.tog input{width:20px;height:20px}
 /* 上段（レベル・声・移動）は小さめにまとめる */
 .top .row{gap:6px}.top .lvb{min-height:34px;padding:0 12px;font-size:13px}
 .pn{display:inline-flex;gap:6px;margin-left:auto}.top .pn .lvb{min-width:38px;justify-content:center;font-size:16px}
+/* 1段目：聞く・ゆっくり・例文を隠す／2段目：録音と、小さめの「覚えた」（右端） */
+#knowB{min-height:40px;padding:0 14px;font-size:14px;margin-left:auto}
+@media (max-width:480px){.playw{gap:10px 8px}.playw .play,.playw #slow{padding:0 16px}.playw label.tog{gap:6px;font-size:15px}}
+@media (max-width:350px){.playw .play,.playw #slow{padding:0 11px;font-size:15px}.playw label.tog{gap:4px;font-size:14px}}
 /* 「覚えた」の取り消しと一覧 */
 #undo{display:none;align-items:center;gap:10px;margin:0;font-size:15px}#undo.show{display:flex}
 #undo button{min-height:44px;padding:0 16px;font-size:15px}
@@ -93,12 +97,12 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
     <p id="allKnown">この種類の文は全部「覚えた」になりました。下の「覚えた文」から出題に戻せます。</p>
     <p class="jp" id="jp"></p>
     <p id="en"></p>
-    <div class="row">
+    <div class="row playw">
       <button class="play" id="play"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>聞く</button>
       <button class="ghost" id="slow">ゆっくり</button>
-      <button class="ghost" id="knowB">覚えた</button>
       <label class="tog"><input type="checkbox" id="hide" autocomplete="off" checked> 例文を隠す</label>
       <label class="tog" id="recTog"><input type="checkbox" id="recOn"> 自分の声も録音</label>
+      <button class="ghost" id="knowB">覚えた</button>
     </div>
     <div class="row microw">
       <button class="mic" id="mic"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg><span id="micLabel">話す</span></button>
@@ -127,7 +131,7 @@ footer{padding-bottom:28px;font-size:13px;opacity:.7}
   </ol>
   <details id="knownBox"><summary>覚えた文（<span id="knownN">0</span>）</summary><ul id="knownList"></ul></details>
 </main>
-<footer>試作版です（<span id="ver">v2026-12-29a</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
+<footer>試作版です（<span id="ver">v2027-01-01a</span>）。合格ラインは 80%。音声認識の結果で判定するので、発音の細かい評価ではありません。</footer>
 
 <script>
 {
